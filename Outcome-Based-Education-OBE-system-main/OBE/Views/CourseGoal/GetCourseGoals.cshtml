@@ -6,12 +6,6 @@
     Layout = "~/Views/Shared/_Layout.cshtml";    
 }
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Course Learning Outcomes (CLOs)</title>
     <style>
         * {
             margin: 0;
@@ -474,8 +468,6 @@
 
         }
     </style>
-</head>
-<body>
     <div class="container">
         <!-- Page Header -->
         <div class="page-header">
@@ -712,8 +704,7 @@
                 alert('Saved Successfully!');
                 location.reload(); // تحديث الصفحة لرؤية البيانات من الداتا بيس
             } else {
-                const text = await response.text();
-                alert('Error: ' + text);
+                await showRequestError(response);
             }
         } catch (error) {
             console.error(error);
@@ -741,7 +732,7 @@
                 alert('Deleted Successfully!');
                 location.reload();
             } else {
-                alert('Error deleting item');
+                await showRequestError(response, 'Error deleting item');
             }
         } catch (error) {
             console.error(error);
@@ -749,5 +740,3 @@
         }
     }
 </script>
-</body>
-</html>

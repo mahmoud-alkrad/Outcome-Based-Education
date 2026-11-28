@@ -3,15 +3,11 @@
 @{
     ViewData["Title"] = "Collage Goal";
     ViewData["Description"] = "Manage Collage across different Department";
-    Layout = "~/Views/Shared/_Layout.cshtml";    
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    // Phase 3: create/edit/delete are AdminOnly on the server; only show them to users who pass that policy.
+    var canManage = (await AuthorizationService.AuthorizeAsync(User, AppPolicies.AdminOnly)).Succeeded;
 }
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>College & Department Goals</title>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <style>
         /* نفس الستايل الخاص بك تماماً */
@@ -47,17 +43,18 @@
         .btn-secondary { background: white; border: 1px solid #e2e8f0; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
         .required { color: #dc2626; margin-left: 4px; }
     </style>
-</head>
-<body>
     <div class="container">
         <div class="page-header">
             <div class="header-content">
                 <h1>College & Department Goals</h1>
                 <p>Manage goals at college and department level</p>
             </div>
-            <button class="btn-add" onclick="openModal('add')">
-                <span>+</span> <span>Add New Goal</span>
-            </button>
+            @if (canManage)
+            {
+                <button class="btn-add" onclick="openModal('add')">
+                    <span>+</span> <span>Add New Goal</span>
+                </button>
+            }
         </div>
 
         <div class="filter-section">
@@ -86,7 +83,10 @@
                         <th>Title (En)</th>
                         <th>Title (Ar)</th>
                         <th>Created At</th>
-                        <th>Actions</th>
+                        @if (canManage)
+                        {
+                            <th>Actions</th>
+                        }
                     </tr>
                 </thead>
                 <tbody id="goalsTableBody">
@@ -195,7 +195,8 @@
             : 0
     })));
 
-    var filteredGoals = [...allGoals]; 
+    const canManage = @Json.Serialize(canManage); // Phase 3: UI only, the server enforces AdminOnly
+    var filteredGoals = [...allGoals];
     var modalMode = 'add';
 
     $(document).ready(function() {
@@ -225,7 +226,7 @@
         tbody.innerHTML = '';
 
         if (filteredGoals.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px;">No Goals Found</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="${canManage ? 7 : 6}" style="text-align:center; padding:20px;">No Goals Found</td></tr>`;
             return;
         }
 
@@ -240,12 +241,14 @@
                 safeCell(goal.code, { spanClass: 'goal-id' }),
                 safeCell(goal.titleEn),
                 safeCell(goal.titleAr, { dir: 'rtl' }),
-                safeCell(dateStr),
-                actionsCell('actions', [
+                safeCell(dateStr)
+            );
+            if (canManage) {
+                tr.append(actionsCell('actions', [
                     actionButton('btn-icon btn-edit', '✏️', null, () => openModal('edit', index)),
                     actionButton('btn-icon btn-delete', '🗑️', null, () => deleteGoal(goal.id))
-                ])
-            );
+                ]));
+            }
             tbody.appendChild(tr);
         });
     }
@@ -326,8 +329,7 @@
                 alert('Saved successfully!');
                 location.reload();
             } else {
-                const txt = await response.text();
-                alert('Error: ' + txt);
+                await showRequestError(response);
             }
         } catch (err) {
             console.error(err);
@@ -355,7 +357,7 @@
                 alert('Deleted successfully!');
                 location.reload();
             } else {
-                alert('Error deleting goal');
+                await showRequestError(response, 'Error deleting goal');
             }
         } catch (err) {
             console.error(err);
@@ -363,5 +365,3 @@
         }
     }
 </script>
-</body>
-</html>

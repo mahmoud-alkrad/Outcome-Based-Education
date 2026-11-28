@@ -2,14 +2,10 @@
 @{
     ViewData["Title"] = "Courses";
     ViewData["Description"] = "Manage courses across different programs";
-    Layout = "~/Views/Shared/_Layout.cshtml";    
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    // Phase 3: create/edit/delete are AdminOnly on the server; only show them to users who pass that policy.
+    var canManage = (await AuthorizationService.AuthorizeAsync(User, AppPolicies.AdminOnly)).Succeeded;
 }
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Courses Management</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f5f7fa; padding: 32px; }
@@ -51,17 +47,18 @@
         .btn-secondary { background: white; border: 1px solid #e2e8f0; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
         .required { color: #dc2626; margin-left: 4px; }
     </style>
-</head>
-<body>
     <div class="container">
         <div class="page-header">
             <div class="header-content">
                 <h1>Courses</h1>
                 <p>Manage courses across different programs</p>
             </div>
-            <button class="btn-add" onclick="openModal('add')">
-                <span>+</span> <span>Add New Course</span>
-            </button>
+            @if (canManage)
+            {
+                <button class="btn-add" onclick="openModal('add')">
+                    <span>+</span> <span>Add New Course</span>
+                </button>
+            }
         </div>
 
         <div class="filter-section">
@@ -88,7 +85,10 @@
                         <th>Name (Arabic)</th>
                         <th>Mark</th>
                         <th>Created At</th>
-                        <th>Actions</th>
+                        @if (canManage)
+                        {
+                            <th>Actions</th>
+                        }
                     </tr>
                 </thead>
                 <tbody id="coursesTableBody">
@@ -135,7 +135,7 @@
                         </div>
                         <div class="form-group">
                             <label>Mark <span class="required">*</span></label>
-                            <input type="number" id="Mark"  maxlength="255">
+                            <input type="number" id="Mark" required>
                         </div>
                     </div>
 
@@ -169,7 +169,8 @@
             updatedAt = x.UpdatedAt
         })));
 
-        var filteredCourses = [...courses]; 
+        const canManage = @Json.Serialize(canManage); // Phase 3: UI only, the server enforces AdminOnly
+        var filteredCourses = [...courses];
         var currentEditIndex = -1;
         var modalMode = 'add';
         
@@ -198,7 +199,7 @@
             tbody.innerHTML = '';
 
             if (filteredCourses.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px;">No Courses Found</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${canManage ? 8 : 7}" style="text-align:center; padding:20px;">No Courses Found</td></tr>`;
                 return;
             }
 
@@ -231,12 +232,14 @@
                     safeCell(course.nameEn),
                     safeCell(course.nameAr, { dir: 'rtl' }),
                     safeCell(course.mark, { spanClass: markClass }),
-                    safeCell(dateStr, { tdClass: 'date-text' }),
-                    actionsCell('actions', [
+                    safeCell(dateStr, { tdClass: 'date-text' })
+                );
+                if (canManage) {
+                    tr.append(actionsCell('actions', [
                         actionButton('btn-icon btn-edit', '✏️', 'Edit', () => openModal('edit', index)),
                         actionButton('btn-icon btn-delete', '🗑️', 'Delete', () => deleteCourse(course.id))
-                    ])
-                );
+                    ]));
+                }
                 tbody.appendChild(tr);
             });
         }
@@ -287,6 +290,12 @@
                 alert('Please fill in all required fields');
                 return;
             }
+            // OBE-19 (UI): Mark is required; an empty value would otherwise be saved as 0 (shown as a fail).
+            // type="number" returns '' for both empty and non-numeric input.
+            if (mark.trim() === '' || isNaN(Number(mark))) {
+                alert('Please enter a valid mark / يرجى إدخال علامة صحيحة');
+                return;
+            }
 
             const formData = new FormData();
             formData.append('programId', programId);
@@ -314,8 +323,7 @@
                     closeModal();
                     window.location.reload();
                 } else {
-                    const errorText = await response.text();
-                    alert('Error: ' + errorText);
+                    await showRequestError(response);
                 }
             } catch (error) {
                 console.error('Error:', error);
@@ -342,8 +350,7 @@
                         alert('Deleted Successfully!');
                         window.location.reload();
                     } else {
-                        const txt = await response.text();
-                        alert('Failed to delete: ' + txt);
+                        await showRequestError(response, 'Failed to delete');
                     }
                 } catch (error) {
                     console.error('Error:', error);
@@ -352,5 +359,3 @@
             }
         }
     </script>
-</body>
-</html>
