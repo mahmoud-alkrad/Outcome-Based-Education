@@ -93,7 +93,7 @@ Payload `<img src=x onerror="document.body.setAttribute('data-pwned','1')">` sto
 - **Optional bulk migration:** run once with `Security__MigrateLegacyPasswordsOnStartup=true` (env var) to hash every remaining plaintext row at startup, then turn it off. It is idempotent. **Back up the `users` table first.**
 
 ## 6. Manual steps for the developer
-1. **Rotate the `sa` password now.** `Password=12345` is in git history and possibly in `.vs/` files. Preferably create a least-privilege SQL login for the app.
+1. **Rotate the `sa` password now.** `Password=***REDACTED***` is in git history and possibly in `.vs/` files. Preferably create a least-privilege SQL login for the app.
 2. Configure the connection string (the app refuses to start without it):
    - Development: `dotnet user-secrets set "ConnectionStrings:MvcTest" "<connection string>"` in `OBE/`
    - Other environments: env var `ConnectionStrings__MvcTest`

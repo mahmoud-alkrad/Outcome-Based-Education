@@ -56,7 +56,7 @@ The main risks are that there is **no authentication or authorization** on any e
 ### OBE-03 — Hard-coded `sa` DB credentials committed to source
 - **Severity:** Critical · **Category:** Security / Configuration
 - **Location:** `appsettings.json:3`; `Models/AppDbContext.cs:38`; `Models/ObeContext.cs:38`
-- **Problem:** The connection string uses `User Id=sa;Password=12345` (the SQL Server sysadmin account with a weak password), along with `Persist Security Info=True` and `TrustServerCertificate=True`. The build also emits warning CS1030 about this.
+- **Problem:** The connection string uses `User Id=sa;Password=***REDACTED***` (the SQL Server sysadmin account with a weak password), along with `Persist Security Info=True` and `TrustServerCertificate=True`. The build also emits warning CS1030 about this.
 - **Why:** The credentials are in git history. The app runs with full server privileges, so any SQL-level compromise affects the whole server.
 - **Fix:** Rotate the `sa` password. Create a least-privilege DB login. Move secrets to User Secrets or environment variables. Remove the hard-coded strings from the DbContexts and drop `Persist Security Info`.
 
