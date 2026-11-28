@@ -97,9 +97,21 @@ if (app.Configuration.GetValue<bool>("Security:MigrateLegacyPasswordsOnStartup")
 }
 
 // Configure the HTTP request pipeline.
-if (!app.Environment.IsDevelopment())
+// Phase 6: unexpected exceptions are logged server-side by the exception handler middleware, and the user only gets
+// the generic /Home/Error page (status 500) in every environment. The developer exception page (stack trace, SQL
+// text, request and configuration details) used to be shown in Development, which every launch profile uses.
+// It is now shown only when explicitly enabled for local debugging:
+//   dotnet user-secrets set "ErrorHandling:ShowDeveloperExceptionPage" "true"   (Development environment only)
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("ErrorHandling:ShowDeveloperExceptionPage"))
+{
+    app.UseDeveloperExceptionPage();
+}
+else
 {
     app.UseExceptionHandler("/Home/Error");
+}
+if (!app.Environment.IsDevelopment())
+{
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }

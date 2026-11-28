@@ -154,7 +154,12 @@ namespace OBE.Controllers
             user.Role = canonical;
             // OBE-24: UTC, like the other entities (was DateTime.Now). The role logic above is unchanged.
             user.UpdatedAt = EntityTimestamps.Now();
-            _db.SaveChanges();
+            // Phase 6: a database failure (e.g. the user was deleted meanwhile) used to be an unhandled 500.
+            // The exception is logged server-side; the client gets the generic message and nothing is saved.
+            if (!InputValidation.TrySaveChanges(_db, _logger, nameof(SetRole)))
+            {
+                return Conflict(InputValidation.SaveFailedMessage);
+            }
             return Ok();
         }
     }

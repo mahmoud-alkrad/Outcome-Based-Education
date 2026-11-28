@@ -76,6 +76,12 @@ namespace OBE.Controllers
         [Authorize(Policy = AppPolicies.AdminOnly)]
         public IActionResult EditProgramGoal(int id, string code,string TitleEn,string TitleAr, string DescriptionAr, string DescriptionEn)
         {
+            // Phase 6: a missing, empty or non-numeric id binds to 0 and used to return 404. Like the other edit
+            // endpoints it is now rejected with 400 before any query; a valid id that does not exist is still 404.
+            if (id <= 0)
+            {
+                return BadRequest("Invalid ID.");
+            }
             // OBE-07: parameter names now match the posted form fields (DescriptionAr/DescriptionEn).
             // Same required-field rule as CreateProgramGoal, so a missing field can never null out stored data.
             if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(TitleAr) || string.IsNullOrWhiteSpace(TitleEn) || string.IsNullOrWhiteSpace(DescriptionEn) || string.IsNullOrWhiteSpace(DescriptionAr))

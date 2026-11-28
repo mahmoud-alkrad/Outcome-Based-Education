@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using OBE.Models;
+using OBE.Validation;
 
 namespace OBE.Security;
 
@@ -14,11 +16,13 @@ public class UserPasswordService
 {
     private readonly IPasswordHasher<User> _hasher;
     private readonly AppDbContext _db;
+    private readonly ILogger<UserPasswordService> _logger;
 
-    public UserPasswordService(IPasswordHasher<User> hasher, AppDbContext db)
+    public UserPasswordService(IPasswordHasher<User> hasher, AppDbContext db, ILogger<UserPasswordService> logger)
     {
         _hasher = hasher;
         _db = db;
+        _logger = logger;
     }
 
     public string Hash(User user, string password) => _hasher.HashPassword(user, password);
@@ -59,19 +63,43 @@ public class UserPasswordService
             if (string.IsNullOrEmpty(user.Password) || IsIdentityHash(user.Password))
                 continue;
             user.Password = _hasher.HashPassword(user, user.Password);
-            user.UpdatedAt = DateTime.Now;
+            user.UpdatedAt = EntityTimestamps.Now(); // Phase 6: UTC, like every other timestamp (was DateTime.Now)
             count++;
         }
-        if (count > 0)
-            _db.SaveChanges();
+        if (count > 0 && !TrySave("the startup legacy password migration"))
+            return 0; // nothing was written; each account is still upgraded at its next successful login
         return count;
     }
 
     private void SaveNewHash(User user, string password)
     {
         user.Password = _hasher.HashPassword(user, password);
-        user.UpdatedAt = DateTime.Now;
-        _db.SaveChanges();
+        user.UpdatedAt = EntityTimestamps.Now(); // Phase 6: UTC, like every other timestamp (was DateTime.Now)
+        // Phase 6: the password is already verified at this point; storing the upgraded hash is a side effect.
+        // A database failure here used to turn a correct login into an unhandled 500. Now it is logged, the stored
+        // row stays as it was, and the upgrade is retried at the next successful login. Verify's result is unchanged.
+        TrySave($"the password hash upgrade for user {user.Id}");
+    }
+
+    // Saves. On a DbUpdateException it logs the exception (never a password or hash value) and discards the
+    // pending password/timestamp changes so the tracked users match the database again. Returns false on failure.
+    private bool TrySave(string operation)
+    {
+        try
+        {
+            _db.SaveChanges();
+            return true;
+        }
+        catch (DbUpdateException ex)
+        {
+            _logger.LogError(ex, "Database update failed in {Operation}.", operation);
+            foreach (var entry in _db.ChangeTracker.Entries<User>().Where(e => e.State == EntityState.Modified))
+            {
+                entry.CurrentValues.SetValues(entry.OriginalValues);
+                entry.State = EntityState.Unchanged;
+            }
+            return false;
+        }
     }
 
     /// <summary>
