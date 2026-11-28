@@ -173,24 +173,29 @@
         // ====================================================
 
         // 1. تجميع الأسماء للعرض في الجدول
+        // OBE-23: OfType<T>() drops the null links and yields non-nullable values, so the compiler no longer reports CS8602.
+        // Same rows and order as the previous Where(... != null).Select(...).
         programNames = x.CollegeGoalProgramGoals != null && x.CollegeGoalProgramGoals.Any()
             ? string.Join(", ", x.CollegeGoalProgramGoals
-                .Where(b => b.ProgramGoal != null && b.ProgramGoal.Program != null)
-                .Select(b => b.ProgramGoal.Program.NameEn)) 
+                .Select(b => b.ProgramGoal?.Program)
+                .OfType<OBE.Models.Program>()
+                .Select(p => p.NameEn))
             : "No Programs",
 
         // 2. قائمة الآيديهات عشان الفلترة تشتغل
         linkedProgramIds = x.CollegeGoalProgramGoals != null 
             ? x.CollegeGoalProgramGoals
-                .Where(b => b.ProgramGoal != null && b.ProgramGoal.Program != null)
-                .Select(b => b.ProgramGoal.Program.Id).ToList()
+                .Select(b => b.ProgramGoal?.Program)
+                .OfType<OBE.Models.Program>()
+                .Select(p => p.Id).ToList()
             : new List<int>(),
 
         // 3. آيدي واحد افتراضي عشان المودال (Edit) — OBE-08: the linked ProgramGoal id, not the Program id
         currentProgramGoalId = x.CollegeGoalProgramGoals != null && x.CollegeGoalProgramGoals.Any()
             ? x.CollegeGoalProgramGoals
-                .Where(b => b.ProgramGoal != null)
-                .Select(b => b.ProgramGoal.Id)
+                .Select(b => b.ProgramGoal)
+                .OfType<OBE.Models.ProgramGoal>()
+                .Select(pg => pg.Id)
                 .FirstOrDefault()
             : 0
     })));

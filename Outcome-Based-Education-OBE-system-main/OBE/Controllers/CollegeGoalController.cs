@@ -37,8 +37,13 @@ namespace OBE.Controllers
         }
         public IActionResult GetAllCollage()
         {
-            var collegeGoals = _db.CollegeGoals.Include(x =>x.CollegeGoalProgramGoals).ThenInclude(b=>b.ProgramGoal).ThenInclude(c=>c.Program).ToList();
-            ViewBag.CollegeGoals = collegeGoals;
+            // OBE-23: CollegeGoalProgramGoal.ProgramGoal is nullable (nullable FK), so the lambda chain
+            // ThenInclude(b => b.ProgramGoal).ThenInclude(c => c.Program) raised CS8602. The include path is the same,
+            // written as a nameof-checked string, which EF Core loads identically (a missing ProgramGoal is simply not followed).
+            var collegeGoals = _db.CollegeGoals
+                .Include($"{nameof(CollegeGoal.CollegeGoalProgramGoals)}.{nameof(CollegeGoalProgramGoal.ProgramGoal)}.{nameof(ProgramGoal.Program)}")
+                .ToList();
+            // OBE-26: ViewBag.CollegeGoals was set here but never read; the view uses the model.
             ViewBag.Programs = _db.Programs.ToList();
             // OBE-08: the modal links a College Goal to a Program Goal (college_goal_program_goal.program_goal_id),
             // so it must list Program Goals, not Programs.

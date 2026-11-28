@@ -1,0 +1,27 @@
+# OBE-27: IDE state and build output must not be committed.
+# Note: files that are already tracked stay tracked until they are removed from the index
+# (see PHASE_7_FINAL_CLEANUP_REPORT.md for the exact command).
+
+# Visual Studio / Rider / VS Code local state (includes Copilot chat sessions and indexes)
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# .NET build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+*.swp
+
+# Test results / logs
+TestResults/
+*.log
+
+# Local secrets that must never be committed (User Secrets live outside the repo)
+appsettings.*.local.json
+.env
