@@ -28,17 +28,22 @@ namespace OBE.Controllers
         [AllowAnonymous]
         public IActionResult Register(string email,string password,int programId,string name_ar,string name_en)
         {
+            // OBE-10: validate required fields before touching password (null/empty/whitespace no longer throws).
+            // Errors are shown in the Register view; the password is never logged or echoed back.
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(name_en) || string.IsNullOrWhiteSpace(name_ar))
+            {
+                ModelState.AddModelError("", "please enter All fileds");
+                return View();
+            }
             if (password.Length < 6)
             {
-                return BadRequest("Password must be at least 6 characters long.");
+                ModelState.AddModelError("password", "Password must be at least 6 characters long.");
+                return View();
             }
             if (_db.Users.Any(u => u.Email == email))
             {
-                return BadRequest("Email is already registered.");
-            }
-            if (string.IsNullOrEmpty(email)|| string.IsNullOrEmpty(password)|| string.IsNullOrEmpty(name_en)|| string.IsNullOrEmpty(name_ar))
-            {
-                return BadRequest("please enter All fileds");
+                ModelState.AddModelError("email", "Email is already registered.");
+                return View();
             }
             var user = new User
             {
@@ -80,7 +85,9 @@ namespace OBE.Controllers
             var user = string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password)
                 ? null
                 : _db.Users.FirstOrDefault(u => u.Email == email);
-            if (user == null || !_passwords.Verify(user, password))
+            // OBE-04: inactive accounts (is_active = 0) are rejected with the same generic error.
+            // Checked before Verify so an inactive legacy row is not re-hashed (row stays unchanged).
+            if (user == null || user.IsActive == false || !_passwords.Verify(user, password))
             {
                 ModelState.AddModelError("Email", "Email and password is not true");
                 return View();
@@ -101,6 +108,17 @@ namespace OBE.Controllers
             return RedirectToAction("GetProgram","Program");
         }
 
+        // OBE-18: POST-only logout; removes the auth cookie and clears the session.
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Logout()
+        {
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            HttpContext.Session.Clear();
+            return RedirectToAction("Login", "User");
+        }
+
         // OBE-05: only administrators can change a user's role (e.g. promote to Admin).
         [HttpPost]
         [Authorize(Policy = AppPolicies.AdminOnly)]
@@ -110,6 +128,11 @@ namespace OBE.Controllers
             if (canonical == null)
             {
                 return BadRequest("Invalid role.");
+            }
+            // An admin cannot change their own role (prevents accidental self-lockout / self-modification).
+            if (User.FindFirstValue(ClaimTypes.NameIdentifier) == userId.ToString())
+            {
+                return BadRequest("You cannot change your own role.");
             }
             var user = _db.Users.Find(userId);
             if (user == null)

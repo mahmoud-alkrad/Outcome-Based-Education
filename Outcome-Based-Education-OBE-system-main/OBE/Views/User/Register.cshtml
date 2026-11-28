@@ -311,6 +311,11 @@
                 transform: translateY(0);
             }
 
+        /* Server-side validation summary */
+        .validation-summary-valid { display: none; }
+        .validation-summary-errors { color: var(--accent); font-size: 0.85rem; margin-bottom: 1rem; }
+            .validation-summary-errors ul { list-style: none; margin: 0; padding: 0; }
+
         .validation-error {
             color: var(--accent);
             font-size: 0.75rem;
@@ -369,6 +374,7 @@
 
         <form action="/User/Register" method="POST" class="form-wrapper" id="registrationForm">
             @Html.AntiForgeryToken()
+            @Html.ValidationSummary(false, "", new { role = "alert" })
             <div class="form-group">
                 <label for="email">
                     Email Address <span class="required">*</span>

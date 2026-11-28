@@ -427,12 +427,13 @@
 
 
 
-            <a asp-action="Login" asp-controller="User">
-                <button class="logout-btn" onclick="logout()">
+            <form id="logoutForm" method="post" action="/User/Logout" style="margin:0">
+                @Html.AntiForgeryToken()
+                <button type="button" class="logout-btn" onclick="logout()">
                 <span class="icon">🚪</span>
                 <span>Logout</span>
 				</button>
-			</a>
+			</form>
 		</div>
     </aside>
 
@@ -499,9 +500,8 @@
         // Logout function
         function logout() {
             if (confirm('Are you sure you want to logout?')) {
-                // In a real application, this would handle the logout process
-                alert('Logging out...');
-                window.location.href = 'User/Login';
+                // OBE-18: POST with antiforgery token; the server signs out and clears the session.
+                document.getElementById('logoutForm').submit();
             }
         }
 
