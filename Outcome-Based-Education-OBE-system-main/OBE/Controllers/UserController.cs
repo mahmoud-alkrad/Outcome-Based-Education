@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using OBE.Models;
 using OBE.Security;
+using OBE.Validation;
 
 namespace OBE.Controllers
 {
@@ -14,10 +15,12 @@ namespace OBE.Controllers
     {
         private readonly AppDbContext _db;
         private readonly UserPasswordService _passwords;
-        public UserController(AppDbContext db, UserPasswordService passwords)
+        private readonly ILogger<UserController> _logger;
+        public UserController(AppDbContext db, UserPasswordService passwords, ILogger<UserController> logger)
         {
             _db = db;
             _passwords = passwords;
+            _logger = logger;
         }
         [AllowAnonymous]
         public IActionResult Register()
@@ -45,14 +48,22 @@ namespace OBE.Controllers
                 ModelState.AddModelError("email", "Email is already registered.");
                 return View();
             }
+            // OBE-13: users.program_id is a foreign key; an unknown program used to fail with a 500.
+            if (programId <= 0 || !_db.Programs.Any(p => p.Id == programId))
+            {
+                ModelState.AddModelError("programId", "Invalid Program ID.");
+                return View();
+            }
+            // OBE-24: UTC timestamps, like the other entities (was DateTime.Now).
+            var now = EntityTimestamps.Now();
             var user = new User
             {
                 Email = email,
                 ProgramId = programId,
                 NameAr = name_ar,
                 NameEn = name_en,
-                CreatedAt = DateTime.Now,
-                UpdatedAt = DateTime.Now,
+                CreatedAt = now,
+                UpdatedAt = now,
                 IsActive = true,
                 // OBE-05: public registration always gets the least-privileged role.
                 Role = AppRoles.Instructor
@@ -60,7 +71,12 @@ namespace OBE.Controllers
             // OBE-02: store only the hash, never the plaintext password.
             user.Password = _passwords.Hash(user, password);
             _db.Users.Add(user);
-            _db.SaveChanges();
+            // OBE-13: e.g. the same email registered concurrently (unique index) -> safe message, no 500.
+            if (!InputValidation.TrySaveChanges(_db, _logger, nameof(Register)))
+            {
+                ModelState.AddModelError("", InputValidation.SaveFailedMessage);
+                return View();
+            }
             return Ok("User registered successfully.");
         }
         [HttpGet]
@@ -73,12 +89,8 @@ namespace OBE.Controllers
         [AllowAnonymous]
         public async Task<IActionResult> Login (string email , string password)
         {
-
-            if (!ModelState.IsValid)
-            {
-                ModelState.AddModelError("", "you dont have account");
-                return View();
-            }
+            // OBE-25: a ModelState.IsValid check stood here. Binding two strings can never add a ModelState error,
+            // so it never ran (and its message was unrelated). The real checks follow.
 
             // OBE-02: look the user up by email, then verify the password hash
             // (legacy plaintext rows are verified once and re-hashed).
@@ -140,7 +152,8 @@ namespace OBE.Controllers
                 return NotFound("User not found.");
             }
             user.Role = canonical;
-            user.UpdatedAt = DateTime.Now;
+            // OBE-24: UTC, like the other entities (was DateTime.Now). The role logic above is unchanged.
+            user.UpdatedAt = EntityTimestamps.Now();
             _db.SaveChanges();
             return Ok();
         }

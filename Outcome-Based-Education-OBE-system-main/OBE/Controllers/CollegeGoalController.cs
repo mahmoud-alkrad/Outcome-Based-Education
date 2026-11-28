@@ -2,7 +2,9 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OBE.Models;
+using OBE.Models.Inputs;
 using OBE.Security;
+using OBE.Validation;
 
 namespace OBE.Controllers
 {
@@ -10,9 +12,28 @@ namespace OBE.Controllers
     public class CollegeGoalController : Controller
     {
         private readonly AppDbContext _db;
-        public CollegeGoalController(AppDbContext db)
+        private readonly ILogger<CollegeGoalController> _logger;
+        public CollegeGoalController(AppDbContext db, ILogger<CollegeGoalController> logger)
         {
             _db = db;
+            _logger = logger;
+        }
+
+        // OBE-15: same rule for create and update. The form requires code and both titles; descriptions are optional.
+        // Returns an error response, or null when valid.
+        private IActionResult? ValidateCollegeGoal(CollegeGoalInput college)
+        {
+            if (InputValidation.AnyBlank(college.Code, college.TitleEn, college.TitleAr))
+            {
+                return BadRequest("Invalid input");
+            }
+            if (InputValidation.TooLong<CollegeGoal>(_db, nameof(CollegeGoal.Code), college.Code)
+                || InputValidation.TooLong<CollegeGoal>(_db, nameof(CollegeGoal.TitleEn), college.TitleEn)
+                || InputValidation.TooLong<CollegeGoal>(_db, nameof(CollegeGoal.TitleAr), college.TitleAr))
+            {
+                return BadRequest("One or more fields are too long.");
+            }
+            return null;
         }
         public IActionResult GetAllCollage()
         {
@@ -28,11 +49,16 @@ namespace OBE.Controllers
 
             [HttpPost]
             [Authorize(Policy = AppPolicies.AdminOnly)]
-            public IActionResult CreateCollage(CollegeGoal college, int programGoalId)
+            public IActionResult CreateCollage(CollegeGoalInput college, int programGoalId)
             {
                 if (college == null)
                 {
                     return BadRequest("Invalid course goal data.");
+                }
+                var invalid = ValidateCollegeGoal(college);
+                if (invalid != null)
+                {
+                    return invalid;
                 }
 
                 // OBE-08: the FK points to program_goals, so validate a real ProgramGoal id (not a Program id).
@@ -42,40 +68,49 @@ namespace OBE.Controllers
                 }
 
 
-                college.CreatedAt = DateTime.Now;
+                // OBE-12: copy only the allowed fields (Id, timestamps and links can no longer be posted).
+                // OBE-24: UTC timestamps, like the other entities.
+                var now = EntityTimestamps.Now();
+                var newCollegeGoal = new CollegeGoal
+                {
+                    Code = college.Code,
+                    TitleAr = college.TitleAr,
+                    TitleEn = college.TitleEn,
+                    DescriptionAr = college.DescriptionAr,
+                    DescriptionEn = college.DescriptionEn,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
 
-
-                college.CollegeGoalProgramGoals = new List<CollegeGoalProgramGoal>();
-
-
-                college.CollegeGoalProgramGoals.Add(new CollegeGoalProgramGoal
+                newCollegeGoal.CollegeGoalProgramGoals.Add(new CollegeGoalProgramGoal
                 {
                     ProgramGoalId = programGoalId,
-                    CreatedAt = DateTime.Now
-                   
+                    CreatedAt = now
                 });
 
-                try
+                _db.CollegeGoals.Add(newCollegeGoal);
+                // OBE-14: the exception is logged server-side only; the client gets a generic message
+                // (it used to receive the raw SQL Server error text).
+                if (!InputValidation.TrySaveChanges(_db, _logger, nameof(CreateCollage)))
                 {
-                  
-                    _db.CollegeGoals.Add(college);
-                    _db.SaveChanges();
-                    return Ok();
+                    return Conflict(InputValidation.SaveFailedMessage);
                 }
-                catch (Exception ex)
-                {
-                   
-                    return BadRequest($"Error saving data: {ex.InnerException?.Message ?? ex.Message}");
-                }
+                return Ok();
             }
         
         [HttpPost]
         [Authorize(Policy = AppPolicies.AdminOnly)]
-        public IActionResult UpdateCollage(CollegeGoal college, int? programGoalId)
+        public IActionResult UpdateCollage(CollegeGoalInput college, int? programGoalId)
         {
-            if (college == null || college.Id == 0)
+            if (college == null || college.Id <= 0)
             {
                 return BadRequest("Invalid course goal data.");
+            }
+            // OBE-15: validate before loading, so invalid input never overwrites the stored goal.
+            var invalid = ValidateCollegeGoal(college);
+            if (invalid != null)
+            {
+                return invalid;
             }
             // OBE-08: programGoalId is optional (omitted = links unchanged); when sent it must be a real ProgramGoal id.
             if (programGoalId.HasValue && (programGoalId <= 0 || !_db.ProgramGoals.Any(pg => pg.Id == programGoalId)))
@@ -83,45 +118,63 @@ namespace OBE.Controllers
                 return BadRequest("Invalid Program Goal ID.");
             }
             var existingCollegeGoal = _db.CollegeGoals.Include(c => c.CollegeGoalProgramGoals).FirstOrDefault(c => c.Id == college.Id);
-                if (existingCollegeGoal != null)
+            // OBE-15: an unknown id used to return 200 OK although nothing was saved.
+            if (existingCollegeGoal == null)
+            {
+                return NotFound("College goal is not exists.");
+            }
+            var linkChanged = false;
+            if (programGoalId.HasValue && !existingCollegeGoal.CollegeGoalProgramGoals.Any(l => l.ProgramGoalId == programGoalId))
+            {
+                // The form edits a single link. Refuse rather than silently drop links it cannot show.
+                if (existingCollegeGoal.CollegeGoalProgramGoals.Count > 1)
                 {
-                    if (programGoalId.HasValue && !existingCollegeGoal.CollegeGoalProgramGoals.Any(l => l.ProgramGoalId == programGoalId))
-                    {
-                        // The form edits a single link. Refuse rather than silently drop links it cannot show.
-                        if (existingCollegeGoal.CollegeGoalProgramGoals.Count > 1)
-                        {
-                            return BadRequest("This college goal is linked to several program goals; its link cannot be changed from this form.");
-                        }
-                        _db.CollegeGoalProgramGoals.RemoveRange(existingCollegeGoal.CollegeGoalProgramGoals);
-                        existingCollegeGoal.CollegeGoalProgramGoals.Add(new CollegeGoalProgramGoal
-                        {
-                            ProgramGoalId = programGoalId,
-                            CreatedAt = DateTime.Now
-                        });
-                    }
-                    existingCollegeGoal.Code = college.Code;
-                    existingCollegeGoal.TitleAr = college.TitleAr;
-                    existingCollegeGoal.TitleEn = college.TitleEn;
-                    existingCollegeGoal.DescriptionAr = college.DescriptionAr;
-                    existingCollegeGoal.DescriptionEn = college.DescriptionEn;
-                    existingCollegeGoal.UpdatedAt = DateTime.Now;
-                    _db.SaveChanges();
+                    return BadRequest("This college goal is linked to several program goals; its link cannot be changed from this form.");
                 }
-             
-            
+                _db.CollegeGoalProgramGoals.RemoveRange(existingCollegeGoal.CollegeGoalProgramGoals);
+                existingCollegeGoal.CollegeGoalProgramGoals.Add(new CollegeGoalProgramGoal
+                {
+                    ProgramGoalId = programGoalId,
+                    CreatedAt = EntityTimestamps.Now()
+                });
+                linkChanged = true;
+            }
+            existingCollegeGoal.Code = college.Code;
+            existingCollegeGoal.TitleAr = college.TitleAr;
+            existingCollegeGoal.TitleEn = college.TitleEn;
+            existingCollegeGoal.DescriptionAr = college.DescriptionAr;
+            existingCollegeGoal.DescriptionEn = college.DescriptionEn;
+            // OBE-24: UpdatedAt (UTC) only when a field or the program goal link really changed.
+            if (EntityTimestamps.HasChanges(_db, existingCollegeGoal) || linkChanged)
+            {
+                existingCollegeGoal.UpdatedAt = EntityTimestamps.Now();
+            }
+            if (!InputValidation.TrySaveChanges(_db, _logger, nameof(UpdateCollage)))
+            {
+                return Conflict(InputValidation.SaveFailedMessage);
+            }
             return Ok();
         }
         [HttpPost]
         [Authorize(Policy = AppPolicies.AdminOnly)]
         public IActionResult DeleteCollage(int id)
         {
+            // OBE-17: a missing or non-numeric id binds to 0; reject it before querying.
+            if (id <= 0)
+            {
+                return BadRequest("Invalid ID.");
+            }
             var collegeGoal = _db.CollegeGoals.Find(id);
             if (collegeGoal == null)
             {
               return NotFound("College goal is not exists.");
             }
             _db.CollegeGoals.Remove(collegeGoal);
-            _db.SaveChanges();
+            // OBE-17: a database refusal is logged server-side; the client gets a generic message.
+            if (!InputValidation.TrySaveChanges(_db, _logger, nameof(DeleteCollage)))
+            {
+                return Conflict(InputValidation.DeleteFailedMessage);
+            }
             return Ok();
         }
 
