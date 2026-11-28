@@ -59,20 +59,26 @@ namespace OBE.Controllers
         }
         [HttpPost]
         [Authorize(Policy = AppPolicies.AdminOnly)]
-        public IActionResult EditProgramGoal(int id, string code,string TitleEn,string TitleAr, string DescrptionAr, string DescrptionEn)
+        public IActionResult EditProgramGoal(int id, string code,string TitleEn,string TitleAr, string DescriptionAr, string DescriptionEn)
         {
-            
+            // OBE-07: parameter names now match the posted form fields (DescriptionAr/DescriptionEn).
+            // Same required-field rule as CreateProgramGoal, so a missing field can never null out stored data.
+            if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(TitleAr) || string.IsNullOrWhiteSpace(TitleEn) || string.IsNullOrWhiteSpace(DescriptionEn) || string.IsNullOrWhiteSpace(DescriptionAr))
+            {
+                return BadRequest("Invalid input");
+            }
+
             var existingProgramGoal = _db.ProgramGoals.Find(id);
             if (existingProgramGoal == null)
             {
                 return NotFound("Program Goal not found");
             }
-            
+
             existingProgramGoal.Code = code;
            existingProgramGoal.TitleEn = TitleEn;
            existingProgramGoal.TitleAr = TitleAr;
-          existingProgramGoal.DescriptionAr = DescrptionAr;
-            existingProgramGoal.DescriptionEn = DescrptionEn;
+          existingProgramGoal.DescriptionAr = DescriptionAr;
+            existingProgramGoal.DescriptionEn = DescriptionEn;
             existingProgramGoal.UpdatedAt = DateTime.UtcNow; 
             _db.ProgramGoals.Update(existingProgramGoal);
             _db.SaveChanges();

@@ -106,14 +106,14 @@
                     <input type="hidden" id="goalId" value="0">
                     
                     <div class="form-group">
-                        <label>Program <span class="required">*</span></label>
-                        <select id="programId" required>
-                            <option value="">-- Select Program --</option>
-                            @if (ViewBag.Programs != null)
+                        <label>Program Goal (PLO) <span class="required">*</span></label>
+                        <select id="programGoalId" required>
+                            <option value="">-- Select Program Goal --</option>
+                            @if (ViewBag.ProgramGoals != null)
                             {
-                                foreach (var prog in ViewBag.Programs)
+                                foreach (OBE.Models.ProgramGoal pg in ViewBag.ProgramGoals)
                                 {
-                                    <option value="@prog.Id">@prog.NameEn</option>
+                                    <option value="@pg.Id">@(pg.Program?.NameEn) — @pg.Code: @pg.TitleEn</option>
                                 }
                             }
                         </select>
@@ -186,12 +186,12 @@
                 .Select(b => b.ProgramGoal.Program.Id).ToList()
             : new List<int>(),
 
-        // 3. آيدي واحد افتراضي عشان المودال (Edit)
-        currentProgramId = x.CollegeGoalProgramGoals != null && x.CollegeGoalProgramGoals.Any()
+        // 3. آيدي واحد افتراضي عشان المودال (Edit) — OBE-08: the linked ProgramGoal id, not the Program id
+        currentProgramGoalId = x.CollegeGoalProgramGoals != null && x.CollegeGoalProgramGoals.Any()
             ? x.CollegeGoalProgramGoals
-                .Where(b => b.ProgramGoal != null && b.ProgramGoal.Program != null)
-                .Select(b => b.ProgramGoal.Program.Id)
-                .FirstOrDefault() 
+                .Where(b => b.ProgramGoal != null)
+                .Select(b => b.ProgramGoal.Id)
+                .FirstOrDefault()
             : 0
     })));
 
@@ -270,8 +270,8 @@
             document.getElementById('goalId').value = goal.id;
             
             // تعبئة القائمة المنسدلة عند التعديل
-            if(document.getElementById('programId')) {
-                document.getElementById('programId').value = goal.currentProgramId; 
+            if(document.getElementById('programGoalId')) {
+                document.getElementById('programGoalId').value = goal.currentProgramGoalId || '';
             }
 
             document.getElementById('Code').value = goal.code;
@@ -292,21 +292,21 @@
     // ==========================================
     async function saveGoal() {
         const id = document.getElementById('goalId').value;
-        const programId = document.getElementById('programId').value;
+        const programGoalId = document.getElementById('programGoalId').value;
         const code = document.getElementById('Code').value;
         const titleEn = document.getElementById('TitleEn').value;
         const titleAr = document.getElementById('TitleAr').value;
         const descEn = document.getElementById('DescriptionEn').value;
         const descAr = document.getElementById('DescriptionAr').value;
 
-        if (!programId || !code || !titleEn || !titleAr) {
+        if (!programGoalId || !code || !titleEn || !titleAr) {
             alert('Please fill in required fields');
             return;
         }
 
         const formData = new FormData();
         formData.append('Id', id);
-        formData.append('programId', programId);
+        formData.append('programGoalId', programGoalId);
         formData.append('Code', code);
         formData.append('TitleEn', titleEn);
         formData.append('TitleAr', titleAr);
