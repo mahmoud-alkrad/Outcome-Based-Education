@@ -1,6 +1,4 @@
-﻿@using Microsoft.AspNetCore.Http
-@inject IHttpContextAccessor HttpContextAccessor
-@{
+﻿@{
     // OBE-01: user name and role come from the authenticated cookie claims.
     var userName = User.Identity?.Name;
     var RoleUser = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
