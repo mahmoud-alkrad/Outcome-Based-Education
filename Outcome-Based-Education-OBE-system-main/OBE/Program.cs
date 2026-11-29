@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Authentication.Cookies;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -70,6 +72,27 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return Task.CompletedTask;
         };
+        // NEW-01: the role and active state were read only at login and then kept in the (sliding) cookie,
+        // so SetRole or is_active = 0 never reached a user who was already signed in. Each request now checks
+        // the users row: a deleted or deactivated account, or a changed role, ends the cookie and the user
+        // must log in again (and then gets the current role). Same rules as Login (IsActive == false is rejected).
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var idValue = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            var cookieRole = context.Principal?.FindFirstValue(ClaimTypes.Role);
+            var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+            var account = int.TryParse(idValue, out var userId)
+                ? await db.Users.AsNoTracking()
+                    .Where(u => u.Id == userId)
+                    .Select(u => new { u.IsActive, u.Role })
+                    .FirstOrDefaultAsync()
+                : null;
+            if (account == null || account.IsActive == false || AppRoles.Normalize(account.Role) != cookieRole)
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
     });
 
 builder.Services.AddAuthorization(options =>
@@ -84,7 +107,6 @@ builder.Services.AddSession(options =>
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
 });
-builder.Services.AddHttpContextAccessor();
 var app = builder.Build();
 
 // OBE-02 (optional, opt-in): hash all remaining plaintext passwords once at startup.

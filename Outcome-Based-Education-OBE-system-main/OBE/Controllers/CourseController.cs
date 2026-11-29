@@ -80,6 +80,11 @@ namespace OBE.Controllers
 
 
         }
+        // NEW-02: returned when an edit asks to move a course whose CLOs are mapped to PLOs to another program.
+        private const string CourseHasMappingsMessage =
+            "The program of this course cannot be changed because its course goals (CLOs) are mapped to program goals (PLOs). Remove those mappings first. / " +
+            "لا يمكن تغيير برنامج هذا المقرر لأن أهدافه (CLOs) مرتبطة بأهداف البرنامج (PLOs). يرجى إزالة هذه الارتباطات أولاً.";
+
         [HttpPost]
         [Authorize(Policy = AppPolicies.AdminOnly)]
         public IActionResult EditCourse(int id, string Code, string NameEn, string NameAr,decimal? Mark ,int programId)
@@ -98,6 +103,13 @@ namespace OBE.Controllers
             if (course == null)
             {
                 return NotFound("the Id is not exists");
+            }
+            // NEW-02: moving a course to another program while its CLOs are mapped to PLOs (program_goal_course_goal)
+            // would turn those mappings into cross-program mappings, which the application cannot create or repair
+            // (same rule as OBE-16 for PLOs). A course without such mappings can still be moved; same program = unchanged.
+            if (programId != course.ProgramId && _db.ProgramGoalCourseGoals.Any(m => m.CourseGoal!.CourseId == id))
+            {
+                return Conflict(CourseHasMappingsMessage);
             }
             course.Code = Code;
             course.NameEn = NameEn;
