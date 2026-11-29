@@ -33,8 +33,11 @@ namespace OBE.Controllers
         {
          return View();
         }
+        // NEW-13: name of the rate-limiter policy registered in Program.cs (per-IP registration attempt limit).
+        public const string RegisterRateLimitPolicy = "register";
         [HttpPost]
         [AllowAnonymous]
+        [EnableRateLimiting(RegisterRateLimitPolicy)]
         public IActionResult Register(string email,string password,int programId,string name_ar,string name_en)
         {
             // OBE-10: validate required fields before touching password (null/empty/whitespace never reaches .Length).

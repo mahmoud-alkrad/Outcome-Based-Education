@@ -112,6 +112,7 @@ builder.Services.AddSession(options =>
 // NEW-10: POST /User/Login had no throttling, so a password could be guessed with unlimited requests.
 // In-memory fixed window per client IP: 10 login attempts per minute; more are rejected with 429 and Retry-After.
 // Only the Login POST opts in ([EnableRateLimiting] in UserController); no other endpoint is limited.
+// (NEW-13 adds a second policy for the Register POST below.)
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -125,6 +126,19 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
+    // NEW-13: POST /User/Register is anonymous and had no limit: every request runs two lookups and, when valid,
+    // a PBKDF2 hash and an insert, so one client could create accounts (or probe registered emails) without bound.
+    // Same per-IP fixed window as Login, but registration is rare: 10 attempts per 10 minutes.
+    options.AddPolicy(OBE.Controllers.UserController.RegisterRateLimitPolicy, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
     options.OnRejected = async (context, cancellationToken) =>
     {
         if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
@@ -134,7 +148,8 @@ builder.Services.AddRateLimiter(options =>
         }
         context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
         await context.HttpContext.Response.WriteAsync(
-            "Too many login attempts. Please wait a minute and try again.", cancellationToken);
+            // NEW-13: shared by the Login and Register policies, so the text names neither; Retry-After has the exact wait.
+            "Too many attempts. Please wait a few minutes and try again.", cancellationToken);
     };
 });
 var app = builder.Build();
