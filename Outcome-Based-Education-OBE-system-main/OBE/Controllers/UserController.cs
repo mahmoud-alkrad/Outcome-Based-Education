@@ -60,42 +60,49 @@ namespace OBE.Controllers
                 missingField = true;
                 ModelState.AddModelError("name_en", "English name is required.");
             }
-            if (missingField)
+            // NEW-12: the checks below used to return after the first failure, so a form with several independent
+            // problems showed only one message per submit. Each check now records its error and the form is
+            // re-rendered once at the end with all of them. Checks that depend on an earlier one for the same field
+            // (email: required -> length -> format -> duplicate) still run only when that earlier check passed.
+            // A local flag (not ModelState.ErrorCount) keeps model-binding errors out of the decision, as in OBE-10.
+            var invalid = missingField;
+            // OBE-10: the minimum matches the Register form's client rule (8 characters); only checked when present.
+            if (!string.IsNullOrWhiteSpace(password) && password.Length < MinPasswordLength)
             {
-                return View();
-            }
-            // OBE-10: password is non-null here. The minimum matches the Register form's client rule (8 characters).
-            if (password!.Length < MinPasswordLength)
-            {
+                invalid = true;
                 ModelState.AddModelError("password", $"Password must be at least {MinPasswordLength} characters long.");
-                return View();
             }
             // NEW-04: reject values longer than the users columns (HasMaxLength in AppDbContext) before any query or save,
             // so an over-long value gets its own field message instead of the generic save-failed message.
-            var tooLongField = AddTooLongError("email", nameof(User.Email), "Email", email);
+            var emailTooLong = AddTooLongError("email", nameof(User.Email), "Email", email);
+            var tooLongField = emailTooLong;
             tooLongField |= AddTooLongError("name_ar", nameof(User.NameAr), "Arabic name", name_ar);
             tooLongField |= AddTooLongError("name_en", nameof(User.NameEn), "English name", name_en);
-            if (tooLongField)
-            {
-                return View();
-            }
+            invalid |= tooLongField;
             // NEW-06: the email format was only checked by the Register view's script, so a direct POST could store
-            // any non-empty text as an account email. Same rule as the view's isValidEmail(); runs after the length
-            // check, so the input is at most 255 characters.
-            if (!EmailFormat.IsMatch(email))
+            // any non-empty text as an account email. Same rule as the view's isValidEmail(); runs only after the
+            // required and length checks passed, so the input is non-empty and at most 255 characters.
+            var emailUsable = !string.IsNullOrWhiteSpace(email) && !emailTooLong;
+            if (emailUsable && !EmailFormat.IsMatch(email))
             {
+                invalid = true;
+                emailUsable = false;
                 ModelState.AddModelError("email", "Please enter a valid email address.");
-                return View();
             }
-            if (_db.Users.Any(u => u.Email == email))
+            // The duplicate lookup only runs for a well-formed email, exactly as before.
+            if (emailUsable && _db.Users.Any(u => u.Email == email))
             {
+                invalid = true;
                 ModelState.AddModelError("email", "Email is already registered.");
-                return View();
             }
             // OBE-13: users.program_id is a foreign key; an unknown program used to fail with a 500.
             if (programId <= 0 || !_db.Programs.Any(p => p.Id == programId))
             {
+                invalid = true;
                 ModelState.AddModelError("programId", "Invalid Program ID.");
+            }
+            if (invalid)
+            {
                 return View();
             }
             // OBE-24: UTC timestamps, like the other entities (was DateTime.Now).
