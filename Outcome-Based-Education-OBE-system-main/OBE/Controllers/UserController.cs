@@ -14,6 +14,8 @@ namespace OBE.Controllers
         private readonly AppDbContext _db;
         private readonly UserPasswordService _passwords;
         private readonly ILogger<UserController> _logger;
+        // OBE-10: one server-side minimum, kept equal to the Register view's minlength="8".
+        private const int MinPasswordLength = 8;
         public UserController(AppDbContext db, UserPasswordService passwords, ILogger<UserController> logger)
         {
             _db = db;
@@ -29,16 +31,37 @@ namespace OBE.Controllers
         [AllowAnonymous]
         public IActionResult Register(string email,string password,int programId,string name_ar,string name_en)
         {
-            // OBE-10: validate required fields before touching password (null/empty/whitespace no longer throws).
-            // Errors are shown in the Register view; the password is never logged or echoed back.
-            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(name_en) || string.IsNullOrWhiteSpace(name_ar))
+            // OBE-10: validate required fields before touching password (null/empty/whitespace never reaches .Length).
+            // Each missing field gets its own message in the Register view; the password is never logged or echoed back.
+            var missingField = false;
+            if (string.IsNullOrWhiteSpace(email))
             {
-                ModelState.AddModelError("", "please enter All fileds");
+                missingField = true;
+                ModelState.AddModelError("email", "Email is required.");
+            }
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                missingField = true;
+                ModelState.AddModelError("password", "Password is required.");
+            }
+            if (string.IsNullOrWhiteSpace(name_ar))
+            {
+                missingField = true;
+                ModelState.AddModelError("name_ar", "Arabic name is required.");
+            }
+            if (string.IsNullOrWhiteSpace(name_en))
+            {
+                missingField = true;
+                ModelState.AddModelError("name_en", "English name is required.");
+            }
+            if (missingField)
+            {
                 return View();
             }
-            if (password.Length < 6)
+            // OBE-10: password is non-null here. The minimum matches the Register form's client rule (8 characters).
+            if (password!.Length < MinPasswordLength)
             {
-                ModelState.AddModelError("password", "Password must be at least 6 characters long.");
+                ModelState.AddModelError("password", $"Password must be at least {MinPasswordLength} characters long.");
                 return View();
             }
             if (_db.Users.Any(u => u.Email == email))
