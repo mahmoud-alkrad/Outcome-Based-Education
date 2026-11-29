@@ -142,17 +142,25 @@ namespace OBE.Controllers
         }
         [HttpGet]
         [AllowAnonymous]
-        public IActionResult Login()
+        public IActionResult Login(string? returnUrl)
         {
+            // NEW-11: the cookie middleware sends ?ReturnUrl=... here; keep it (local URLs only) for the form.
+            ViewData[ReturnUrlViewDataKey] = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
             return View();
         }
+        // NEW-11: ViewData key read by Views/User/Login.cshtml to round-trip the (already validated) return URL.
+        public const string ReturnUrlViewDataKey = "ReturnUrl";
         // NEW-10: name of the rate-limiter policy registered in Program.cs (per-IP login attempt limit).
         public const string LoginRateLimitPolicy = "login";
         [HttpPost]
         [AllowAnonymous]
         [EnableRateLimiting(LoginRateLimitPolicy)]
-        public async Task<IActionResult> Login (string email , string password)
+        public async Task<IActionResult> Login (string email , string password, string? returnUrl)
         {
+            // NEW-11: only a local URL is ever kept or followed (Url.IsLocalUrl rejects absolute, "//host" and "/\host").
+            var safeReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+            ViewData[ReturnUrlViewDataKey] = safeReturnUrl;
+
             // OBE-25: a ModelState.IsValid check stood here. Binding two strings can never add a ModelState error,
             // so it never ran (and its message was unrelated). The real checks follow.
 
@@ -181,6 +189,11 @@ namespace OBE.Controllers
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
 
+            // NEW-11: return to the page that required login; LocalRedirect re-checks locality and throws otherwise.
+            if (safeReturnUrl != null)
+            {
+                return LocalRedirect(safeReturnUrl);
+            }
             return RedirectToAction("GetProgram","Program");
         }
 

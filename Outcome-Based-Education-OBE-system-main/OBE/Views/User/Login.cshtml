@@ -330,6 +330,11 @@
 
         <form action="/User/Login" method="POST" class="form-wrapper" id="loginForm">
             @Html.AntiForgeryToken()
+            @* NEW-11: carries the local return URL (validated by UserController.Login) through the POST. *@
+            @if (ViewData[OBE.Controllers.UserController.ReturnUrlViewDataKey] is string returnUrl)
+            {
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+            }
             @Html.ValidationSummary(false, "", new { role = "alert" })
             @* NEW-07: shown once after a successful registration (UserController.Register redirects here). *@
             @if (TempData[OBE.Controllers.UserController.RegisteredTempDataKey] is true)
