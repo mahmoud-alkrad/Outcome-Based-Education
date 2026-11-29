@@ -207,4 +207,4 @@ Residual observations (low):
 - **Schema and migrations:** none created, applied or changed. No reset, recreation or seeding.
 - **Credentials:** the application connection string was not read or displayed. Windows integrated authentication was used. This report contains no connection strings or secrets.
 - **No records were fixed.**
-- **Git:** nothing staged, committed or pushed. The only new file in the working tree is this report.
+- **Git:** during the audit, nothing was staged, committed or pushed, and this report was the only new file in the working tree. The report was later committed locally on `feature/database-setup` in `3b1b9ad`, separately from the Phase 10.2 changes. It had not been pushed when this line was updated.
