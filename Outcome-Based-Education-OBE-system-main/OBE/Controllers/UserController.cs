@@ -64,6 +64,15 @@ namespace OBE.Controllers
                 ModelState.AddModelError("password", $"Password must be at least {MinPasswordLength} characters long.");
                 return View();
             }
+            // NEW-04: reject values longer than the users columns (HasMaxLength in AppDbContext) before any query or save,
+            // so an over-long value gets its own field message instead of the generic save-failed message.
+            var tooLongField = AddTooLongError("email", nameof(User.Email), "Email", email);
+            tooLongField |= AddTooLongError("name_ar", nameof(User.NameAr), "Arabic name", name_ar);
+            tooLongField |= AddTooLongError("name_en", nameof(User.NameEn), "English name", name_en);
+            if (tooLongField)
+            {
+                return View();
+            }
             if (_db.Users.Any(u => u.Email == email))
             {
                 ModelState.AddModelError("email", "Email is already registered.");
@@ -99,6 +108,18 @@ namespace OBE.Controllers
                 return View();
             }
             return Ok("User registered successfully.");
+        }
+        // NEW-04: adds a field-specific error when value exceeds the User property's max length declared in
+        // AppDbContext (HasMaxLength), the same source InputValidation.TooLong uses, so the limit is not duplicated.
+        private bool AddTooLongError(string key, string property, string label, string? value)
+        {
+            var max = _db.Model.FindEntityType(typeof(User))?.FindProperty(property)?.GetMaxLength();
+            if (!max.HasValue || value == null || value.Length <= max.Value)
+            {
+                return false;
+            }
+            ModelState.AddModelError(key, $"{label} must be at most {max.Value} characters long.");
+            return true;
         }
         [HttpGet]
         [AllowAnonymous]
