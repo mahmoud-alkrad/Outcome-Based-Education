@@ -19,6 +19,11 @@ namespace OBE.Controllers
             _logger = logger;
         }
 
+        // NEW-03: returned when an update asks to move a CLO that is mapped to PLOs to a course in another program.
+        private const string CourseGoalHasMappingsMessage =
+            "This course goal (CLO) cannot be moved to a course in another program because it is mapped to program goals (PLOs). Remove those mappings first. / " +
+            "لا يمكن نقل هدف المقرر (CLO) إلى مقرر في برنامج آخر لأنه مرتبط بأهداف البرنامج (PLOs). يرجى إزالة هذه الارتباطات أولاً.";
+
         // OBE-15 / OBE-13: same rule for create and update (the form requires course, code and both descriptions).
         // Returns an error response, or null when valid.
         private IActionResult? ValidateCourseGoal(CourseGoalInput courseGoal)
@@ -92,6 +97,17 @@ namespace OBE.Controllers
             if (existingCourseGoal == null)
             {
                 return NotFound("Course goal not found.");
+            }
+            // NEW-03: moving a mapped CLO to a course in another program would turn its PLO mappings
+            // (program_goal_course_goal) into cross-program mappings. The target course was validated above.
+            if (courseGoal.CourseId != existingCourseGoal.CourseId)
+            {
+                var currentProgramId = _db.Courses.Where(c => c.Id == existingCourseGoal.CourseId).Select(c => c.ProgramId).FirstOrDefault();
+                var targetProgramId = _db.Courses.Where(c => c.Id == courseGoal.CourseId).Select(c => c.ProgramId).FirstOrDefault();
+                if (targetProgramId != currentProgramId && _db.ProgramGoalCourseGoals.Any(m => m.CourseGoalId == existingCourseGoal.Id))
+                {
+                    return Conflict(CourseGoalHasMappingsMessage);
+                }
             }
             existingCourseGoal.Code = courseGoal.Code;
             existingCourseGoal.DescriptionAr = courseGoal.DescriptionAr;
