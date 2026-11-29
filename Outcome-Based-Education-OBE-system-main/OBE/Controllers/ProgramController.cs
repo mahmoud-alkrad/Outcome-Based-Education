@@ -131,9 +131,26 @@ namespace OBE.Controllers
 
             if (program != null)
             {
+                // OBE-17: check the foreign keys that do not cascade, so the user is told why the delete is refused.
+                // users.program_id -> programs is NO ACTION.
+                if (_db.Users.Any(u => u.ProgramId == id))
+                {
+                    return Conflict(InputValidation.ProgramHasUsersMessage);
+                }
+                // The program's PLOs are removed by cascade, but program_goal_course_goal.program_goal_id is NO ACTION.
+                // A mapping whose CLO belongs to a course outside this program (or to no course) is not reached by the other
+                // cascade path (program -> course -> CLO -> mapping), so it always blocks the delete. A mapping whose CLO is
+                // in this same program is removed by that path in the same DELETE statement, so it does not block the delete.
+                // Verified on SQL Server by test M-3 (PHASE_10_2_SAFER_DELETE_REPORT.md, section 8.1): delete returned 200 and
+                // the program, course, CLO, PLO and mapping were all removed.
+                if (_db.ProgramGoalCourseGoals.Any(m => m.ProgramGoal!.ProgramId == id
+                        && (m.CourseGoal == null || m.CourseGoal.Course == null || m.CourseGoal.Course.ProgramId != id)))
+                {
+                    return Conflict(InputValidation.ProgramHasCrossProgramMappingsMessage);
+                }
                 _db.Programs.Remove(program);
-                // OBE-17: users.program_id does not cascade, so deleting a program that still has users
-                // used to fail with an unhandled 500. Logged server-side; the client gets a generic message.
+                // OBE-17: kept for races (a user or mapping added after the checks above) and any other refusal.
+                // Logged server-side; the client gets a generic message.
                 if (!InputValidation.TrySaveChanges(_db, _logger, nameof(DeleteProgram)))
                 {
                     return Conflict(InputValidation.DeleteFailedMessage);

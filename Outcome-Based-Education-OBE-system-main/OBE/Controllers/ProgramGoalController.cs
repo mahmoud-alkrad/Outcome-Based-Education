@@ -129,9 +129,15 @@ namespace OBE.Controllers
             {
                 return NotFound("Program Goal not found");
             }
+            // OBE-17: program_goal_course_goal.program_goal_id does not cascade (NO ACTION), so a PLO that is still
+            // mapped to a CLO cannot be deleted. Say so instead of letting the database refuse it.
+            if (_db.ProgramGoalCourseGoals.Any(m => m.ProgramGoalId == id))
+            {
+                return Conflict(InputValidation.ProgramGoalHasMappingsMessage);
+            }
             _db.ProgramGoals.Remove(existingProgramGoal);
-            // OBE-17: program_goal_course_goal.program_goal_id does not cascade, so deleting a PLO that is still
-            // mapped to a CLO used to fail with an unhandled 500. Logged server-side; the client gets a generic message.
+            // OBE-17: kept for races (a mapping added after the check above) and any other refusal.
+            // Logged server-side; the client gets a generic message.
             if (!InputValidation.TrySaveChanges(_db, _logger, nameof(DeleteProgramGoal)))
             {
                 return Conflict(InputValidation.DeleteFailedMessage);
