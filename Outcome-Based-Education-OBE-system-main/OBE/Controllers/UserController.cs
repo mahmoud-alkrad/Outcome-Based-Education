@@ -120,8 +120,13 @@ namespace OBE.Controllers
                 ModelState.AddModelError("", InputValidation.SaveFailedMessage);
                 return View();
             }
-            return Ok("User registered successfully.");
+            // NEW-07: the Register form is a plain HTML POST, so Ok("...") left the browser on a bare text/plain page
+            // with no way onward. Post/Redirect/Get to the Login page instead; it shows a one-time success notice.
+            TempData[RegisteredTempDataKey] = true;
+            return RedirectToAction(nameof(Login));
         }
+        // NEW-07: TempData key read by Views/User/Login.cshtml to show the "registration succeeded" notice once.
+        public const string RegisteredTempDataKey = "Registered";
         // NEW-04: adds a field-specific error when value exceeds the User property's max length declared in
         // AppDbContext (HasMaxLength), the same source InputValidation.TooLong uses, so the limit is not duplicated.
         private bool AddTooLongError(string key, string property, string label, string? value)
