@@ -1,5 +1,10 @@
 ﻿@{
     Layout = null;
+    // NEW-08: after a failed POST the inputs came back empty. Model binding records each submitted form value in
+    // ModelState (AttemptedValue), so re-render the safe fields from there. On a GET ModelState is empty, the value
+    // is null and Razor omits the value attribute. The password is deliberately never read here and never echoed.
+    Func<string, string?> attemptedValue = key =>
+        ViewData.ModelState.TryGetValue(key, out var entry) ? entry?.AttemptedValue : null;
 }
 
 <!DOCTYPE html>
@@ -385,7 +390,8 @@
                        placeholder="your.email@example.com"
                        required
                        maxlength="255"
-                       autocomplete="email">
+                       autocomplete="email"
+                       value="@attemptedValue("email")">
                 <div class="validation-error">Please enter a valid email address</div>
             </div>
 
@@ -413,7 +419,8 @@
                        name="programId"
                        placeholder="Enter program identifier"
                        required
-                       min="1">
+                       min="1"
+                       value="@attemptedValue("programId")">
                 <div class="validation-error">Please enter a valid program ID</div>
             </div>
 
@@ -428,7 +435,8 @@
                            placeholder="الاسم بالعربية"
                            required
                            maxlength="255"
-                           dir="rtl">
+                           dir="rtl"
+                           value="@attemptedValue("name_ar")">
                     <div class="validation-error">الرجاء إدخال الاسم بالعربية</div>
                 </div>
 
@@ -441,7 +449,8 @@
                            name="name_en"
                            placeholder="Name in English"
                            required
-                           maxlength="255">
+                           maxlength="255"
+                           value="@attemptedValue("name_en")">
                     <div class="validation-error">Please enter your name in English</div>
                 </div>
             </div>
