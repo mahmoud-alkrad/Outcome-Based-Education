@@ -1,4 +1,5 @@
 ﻿using System.Security.Claims;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -16,6 +17,10 @@ namespace OBE.Controllers
         private readonly ILogger<UserController> _logger;
         // OBE-10: one server-side minimum, kept equal to the Register view's minlength="8".
         private const int MinPasswordLength = 8;
+        // NEW-06: server-side copy of the Register view's isValidEmail() pattern (local@domain.tld, no spaces).
+        // \z instead of $: in .NET, $ also matches before a trailing "\n", which the JavaScript pattern rejects.
+        private static readonly Regex EmailFormat = new Regex(@"^[^\s@]+@[^\s@]+\.[^\s@]+\z",
+            RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
         public UserController(AppDbContext db, UserPasswordService passwords, ILogger<UserController> logger)
         {
             _db = db;
@@ -71,6 +76,14 @@ namespace OBE.Controllers
             tooLongField |= AddTooLongError("name_en", nameof(User.NameEn), "English name", name_en);
             if (tooLongField)
             {
+                return View();
+            }
+            // NEW-06: the email format was only checked by the Register view's script, so a direct POST could store
+            // any non-empty text as an account email. Same rule as the view's isValidEmail(); runs after the length
+            // check, so the input is at most 255 characters.
+            if (!EmailFormat.IsMatch(email))
+            {
+                ModelState.AddModelError("email", "Please enter a valid email address.");
                 return View();
             }
             if (_db.Users.Any(u => u.Email == email))
