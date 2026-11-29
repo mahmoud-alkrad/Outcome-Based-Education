@@ -101,8 +101,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("(getdate())")
                 .HasColumnName("created_at");
+            // OBE-19: scale 2 so fractional marks (e.g. 87.5) are stored; was decimal(18, 0), which dropped the fraction.
             entity.Property(e => e.Mark)
-                .HasColumnType("decimal(18, 0)")
+                .HasColumnType("decimal(18, 2)")
                 .HasColumnName("mark");
             entity.Property(e => e.NameAr)
                 .HasMaxLength(255)

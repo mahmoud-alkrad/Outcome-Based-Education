@@ -126,7 +126,7 @@ namespace OBE.Migrations
                         .HasDefaultValueSql("(getdate())");
 
                     b.Property<decimal?>("Mark")
-                        .HasColumnType("decimal(18, 0)")
+                        .HasColumnType("decimal(18, 2)")
                         .HasColumnName("mark");
 
                     b.Property<string>("NameAr")

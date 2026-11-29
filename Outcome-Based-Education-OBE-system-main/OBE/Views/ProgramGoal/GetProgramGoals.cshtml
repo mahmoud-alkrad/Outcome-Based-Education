@@ -515,7 +515,7 @@
                                 }
                             }
                         </select>
-                        @* OBE-16 (UI): EditProgramGoal does not change the program, so the dropdown is read-only when editing. *@
+                        @* OBE-16: a PLO's program cannot be changed (EditProgramGoal refuses a different program), so the dropdown is read-only when editing. *@
                         <small id="programEditNote" hidden>The program cannot be changed when editing a PLO. / لا يمكن تغيير البرنامج عند تعديل مخرج التعلم.</small>
                     </div>
                     <div class="form-row">
@@ -575,7 +575,7 @@
             // تنظيف الحقول
             form.reset();
 
-            // OBE-16 (UI): the program can be chosen on create only; the server ignores it on edit.
+            // OBE-16 (UI): the program can be chosen on create only; on edit the server refuses a different program.
             document.getElementById('selectProgramId').disabled = (mode !== 'add');
             document.getElementById('programEditNote').hidden = (mode === 'add');
 
@@ -633,7 +633,11 @@
 
             // 3. تجهيز البيانات
             const formData = new FormData();
-            formData.append('ProgramId', programId); // إرسال رقم البرنامج
+            // OBE-16: the program is sent only when creating. On edit it is fixed (dropdown disabled), and the
+            // server refuses a different program instead of ignoring it.
+            if (modalMode === 'add') {
+                formData.append('ProgramId', programId); // إرسال رقم البرنامج
+            }
             formData.append('code', code);
             formData.append('TitleEn', titleEn);
             formData.append('TitleAr', titleAr);

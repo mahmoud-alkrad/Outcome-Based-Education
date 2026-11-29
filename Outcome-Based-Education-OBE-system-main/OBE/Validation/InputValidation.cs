@@ -5,7 +5,8 @@ namespace OBE.Validation
     // OBE-13 / OBE-14 / OBE-15 / OBE-19: shared server-side checks for the CRUD controllers.
     public static class InputValidation
     {
-        public const string InvalidMarkMessage = "Please enter a valid mark / يرجى إدخال علامة صحيحة";
+        public const string InvalidMarkMessage =
+            "Please enter a valid mark (at most 2 decimal places) / يرجى إدخال علامة صحيحة (بحد أقصى منزلتين عشريتين)";
 
         public const string SaveFailedMessage =
             "The changes could not be saved because they conflict with existing data. Please reload the page and try again. / " +
@@ -33,8 +34,9 @@ namespace OBE.Validation
             "This program goal (PLO) cannot be deleted because it is still mapped to one or more course goals (CLOs). Remove those mappings first. / " +
             "لا يمكن حذف هدف البرنامج هذا (PLO) لأنه ما زال مرتبطاً بهدف مقرر (CLO) واحد أو أكثر. يرجى إزالة هذه الارتباطات أولاً.";
 
-        // decimal(18, 0) column (courses.mark): at most 18 integer digits.
-        private const decimal MarkColumnLimit = 1_000_000_000_000_000_000m;
+        // OBE-19: decimal(18, 2) column (courses.mark): at most 16 integer digits and 2 decimal places.
+        private const decimal MarkColumnLimit = 10_000_000_000_000_000m;
+        private const int MarkMaxDecimals = 2;
 
         public static bool AnyBlank(params string?[] values) => values.Any(string.IsNullOrWhiteSpace);
 
@@ -45,9 +47,14 @@ namespace OBE.Validation
             return max.HasValue && value != null && value.Length > max.Value;
         }
 
-        // Mark is required (an empty value must not become 0) and must fit the decimal(18, 0) column.
+        // Mark is required (an empty value must not become 0) and must fit the decimal(18, 2) column.
+        // OBE-19: more than 2 decimal places is rejected instead of being silently rounded by the database
+        // (87.555 -> 400; 87.5 and 87.50 are accepted and stored exactly).
         // No range rule (e.g. 0-100) exists in the project, so none is enforced here.
-        public static bool IsValidMark(decimal? mark) => mark.HasValue && Math.Abs(mark.Value) < MarkColumnLimit;
+        public static bool IsValidMark(decimal? mark) =>
+            mark.HasValue
+            && Math.Abs(mark.Value) < MarkColumnLimit
+            && decimal.Round(mark.Value, MarkMaxDecimals) == mark.Value;
 
         // Saves and maps an expected database failure (constraint/FK violation, truncation, concurrency)
         // to false. Details are logged server-side only and never returned to the client.

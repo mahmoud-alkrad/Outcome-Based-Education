@@ -72,9 +72,14 @@ namespace OBE.Controllers
             return Ok();
 
         }
+        // OBE-16: returned when an edit asks to move a PLO to another program.
+        private const string ProgramChangeNotAllowedMessage =
+            "The program of a program goal (PLO) cannot be changed. Create the PLO in the other program instead. / " +
+            "لا يمكن تغيير برنامج هدف البرنامج (PLO). أنشئ هدف البرنامج في البرنامج الآخر بدلاً من ذلك.";
+
         [HttpPost]
         [Authorize(Policy = AppPolicies.AdminOnly)]
-        public IActionResult EditProgramGoal(int id, string code,string TitleEn,string TitleAr, string DescriptionAr, string DescriptionEn)
+        public IActionResult EditProgramGoal(int id, string code,string TitleEn,string TitleAr, string DescriptionAr, string DescriptionEn, int? programId)
         {
             // Phase 6: a missing, empty or non-numeric id binds to 0 and used to return 404. Like the other edit
             // endpoints it is now rejected with 400 before any query; a valid id that does not exist is still 404.
@@ -97,6 +102,14 @@ namespace OBE.Controllers
             if (existingProgramGoal == null)
             {
                 return NotFound("Program Goal not found");
+            }
+            // OBE-16: a PLO's program is fixed after creation. Moving it would turn its CLO mappings
+            // (program_goal_course_goal) into cross-program mappings that the application cannot create or repair.
+            // A program id that differs from the stored one used to be ignored silently (200 OK); it is now refused.
+            // Omitted (or the same program) = unchanged, as before.
+            if (programId.HasValue && programId.Value != existingProgramGoal.ProgramId)
+            {
+                return BadRequest(ProgramChangeNotAllowedMessage);
             }
 
             existingProgramGoal.Code = code;
