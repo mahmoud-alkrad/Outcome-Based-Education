@@ -485,6 +485,9 @@
         <div class="filter-section">
             <label class="filter-label">Select Course</label>
             <select class="filter-select" id="courseFilter" onchange="filterByCourse()">
+                @* NEW-14: "All Courses" (empty value) matches the unfiltered table shown on load; filterByCourse() and
+                   openModal('add') already treat an empty value as "no course filter". *@
+                <option value="">All Courses</option>
                 @if (ViewBag.Course != null)
                 {
                     foreach (var prog in ViewBag.Course)
@@ -527,6 +530,9 @@
                     <div class="form-group">
                         <label>Course <span class="required">*</span></label>
                         <select id="courseId" required>
+                            @* NEW-15: empty first option, so "Add New CLO" without a course filter no longer defaults to the
+                               first course; saveCLO() already refuses an empty courseId ("Please fill in all required fields"). *@
+                            <option value="">-- Select Course --</option>
                             @if (ViewBag.Course != null)
                             {
                                 foreach (var prog in ViewBag.Course)
@@ -610,7 +616,7 @@
         tbody.innerHTML = '';
 
         if (filteredCLOs.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px;">No CLOs Found</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:20px;">No CLOs Found</td></tr>`;
             return;
         }
 
