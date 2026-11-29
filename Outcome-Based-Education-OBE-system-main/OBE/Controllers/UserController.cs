@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using OBE.Models;
 using OBE.Security;
 using OBE.Validation;
@@ -145,8 +146,11 @@ namespace OBE.Controllers
         {
             return View();
         }
+        // NEW-10: name of the rate-limiter policy registered in Program.cs (per-IP login attempt limit).
+        public const string LoginRateLimitPolicy = "login";
         [HttpPost]
         [AllowAnonymous]
+        [EnableRateLimiting(LoginRateLimitPolicy)]
         public async Task<IActionResult> Login (string email , string password)
         {
             // OBE-25: a ModelState.IsValid check stood here. Binding two strings can never add a ModelState error,
