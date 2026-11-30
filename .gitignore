@@ -25,3 +25,6 @@ TestResults/
 # Local secrets that must never be committed (User Secrets live outside the repo)
 appsettings.*.local.json
 .env
+
+# Local Git worktrees (R-01): never track them; they were committed as stray gitlinks in e47d77b/1f557b5
+.claude/worktrees/
