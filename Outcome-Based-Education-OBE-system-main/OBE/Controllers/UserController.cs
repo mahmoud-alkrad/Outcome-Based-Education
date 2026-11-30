@@ -77,10 +77,10 @@ namespace OBE.Controllers
             }
             // NEW-04: reject values longer than the users columns (HasMaxLength in AppDbContext) before any query or save,
             // so an over-long value gets its own field message instead of the generic save-failed message.
-            var emailTooLong = AddTooLongError("email", nameof(User.Email), "Email", email);
+            var emailTooLong = AddTooLongError("email", nameof(OBE.Models.User.Email), "Email", email);
             var tooLongField = emailTooLong;
-            tooLongField |= AddTooLongError("name_ar", nameof(User.NameAr), "Arabic name", name_ar);
-            tooLongField |= AddTooLongError("name_en", nameof(User.NameEn), "English name", name_en);
+            tooLongField |= AddTooLongError("name_ar", nameof(OBE.Models.User.NameAr), "Arabic name", name_ar);
+            tooLongField |= AddTooLongError("name_en", nameof(OBE.Models.User.NameEn), "English name", name_en);
             invalid |= tooLongField;
             // NEW-06: the email format was only checked by the Register view's script, so a direct POST could store
             // any non-empty text as an account email. Same rule as the view's isValidEmail(); runs only after the
