@@ -622,7 +622,7 @@
 
         filteredCLOs.forEach((clo, index) => {
             const progObj = allPrograms.find(p => p.id === clo.courseId);
-                const courseName = progObj ? progObj.name : 'Unknown Program';
+                const courseName = progObj ? progObj.name : 'Unknown Course';
             // OBE-06: build the row with DOM APIs (textContent) instead of innerHTML.
             const tr = document.createElement('tr');
             tr.append(
