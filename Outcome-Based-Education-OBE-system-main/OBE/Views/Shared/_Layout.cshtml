@@ -2,6 +2,10 @@
     // OBE-01: user name and role come from the authenticated cookie claims.
     var userName = User.Identity?.Name;
     var RoleUser = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+    // U-02: highlight the sidebar item of the current section (was hard-coded on PLOs).
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    string NavActive(string controller) =>
+        string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase) ? "nav-item active" : "nav-item";
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -412,28 +416,28 @@
         <!-- Navigation Menu -->
         <nav class="sidebar-nav">
        
-            <a class="nav-item" asp-action="GetProgram" asp-controller="Program">
+            <a class="@NavActive("Program")" asp-action="GetProgram" asp-controller="Program">
                 <span class="icon">📚</span>
                 <span class="label">Programs</span>
             </a>
-            <a  class="nav-item" asp-action="GetAllCollage" asp-controller="CollegeGoal" >
+            <a  class="@NavActive("CollegeGoal")" asp-action="GetAllCollage" asp-controller="CollegeGoal" >
                 <span class="icon">📋</span>
                 <span class="label">College & Dept Goals</span>
             </a>
 
-            <a asp-controller="Course" asp-action="GetAllCourse"  class="nav-item" >
+            <a asp-controller="Course" asp-action="GetAllCourse"  class="@NavActive("Course")" >
                 <span class="icon">📚</span>
                 <span class="label">Courses</span>
             </a>
 
-            <a class="nav-item"
+            <a class="@NavActive("CourseGoal")"
                asp-action="GetCourseGoals"
                asp-controller="CourseGoal">
                 <span class="icon">✓</span>
                 <span class="label">CLOs</span>
             </a>
           
-            <a  asp-controller="ProgramGoal" asp-action="GetProgramGoals"  class="nav-item active" >
+            <a  asp-controller="ProgramGoal" asp-action="GetProgramGoals"  class="@NavActive("ProgramGoal")" >
                 <span class="icon">🎯</span>
                 <span class="label">PLOs</span>
             </a>
@@ -470,12 +474,6 @@
             </div>
         </div>
         @RenderBody()
-        <div class="content-card">
-            <p style="color: #64748b; line-height: 1.8;">
-                This is the main content area. You can replace this with your actual content.
-                The sidebar navigation is fully functional with hover effects and active states.
-            </p>
-        </div>
     </main>
 
     <script>

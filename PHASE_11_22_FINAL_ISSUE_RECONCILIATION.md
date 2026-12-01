@@ -155,8 +155,8 @@ This means NEW-14 to NEW-17 are **absent** from `feature/database-setup`.
 | ID | Title | Sev. | Status | Evidence | Files | Remaining action |
 |---|---|---|---|---|---|---|
 | U-01 | "Email is already registered." allows account enumeration on Register | Low–Med | **BLOCKED** (design decision) | Phase 11.1 §8; 11.10 §3; 11.11; 11.13 · `UserController.cs:99` | `UserController.cs` | Choose a generic message, an email-confirmation flow, or accept the risk (§4) |
-| U-02 | The layout always marks "PLOs" as the active nav item | Low | **OPEN** | Phase 3 §8; Phase 7 §8.7 · `_Layout.cshtml:436` hard-coded `class="nav-item active"` | `_Layout.cshtml` | Source-only fix: derive the active item from the route |
-| U-03 | Placeholder card "This is the main content area…" under every page | Low | **OPEN** | Phase 3 §8; Phase 7 §8.7 · `_Layout.cshtml:475` | `_Layout.cshtml` | Source-only fix: remove it, after confirming it is not wanted |
+| U-02 | The layout always marks "PLOs" as the active nav item | Low | **FIXED — Runtime verified** (not yet committed) | Phase 3 §8; Phase 7 §8.7 · pre-fix `_Layout.cshtml:436` hard-coded `class="nav-item active"` · **G-17 (2026-12-01): defect observed at runtime by the user** (PLOs highlighted while viewing Courses and CLOs) · **G-18.1 (2026-12-01): fixed** (active item derived from the current controller; `G-18.1-UI-Fix-Implementation-Report.md`) and **manually verified by the user in the browser on all sidebar pages** | `_Layout.cshtml` | Commit `_Layout.cshtml` with approval, then record the commit hash |
+| U-03 | Placeholder card "This is the main content area…" under every page | Low | **FIXED — Runtime verified** (not yet committed) | Phase 3 §8; Phase 7 §8.7 · pre-fix `_Layout.cshtml:475` · **G-17 (2026-12-01): defect observed at runtime by the user** on the Courses and CLO pages · **G-18.1 (2026-12-01): fixed** (placeholder markup removed; `G-18.1-UI-Fix-Implementation-Report.md`) and **manually verified by the user in the browser on all sidebar pages** | `_Layout.cshtml` | Commit `_Layout.cshtml` with approval, then record the commit hash |
 | U-04 | The Programs page subtitle says "Admin Control Panel" for every role | Low | **OPEN** | Phase 3 §8; Phase 7 §8.7 · `GetProgram.cshtml:354` | `Views/Program/GetProgram.cshtml` | Needs wording; then a source-only fix |
 | U-05 | Admin-only add/edit modal markup is in the page source for Instructors (hidden; the server returns 403) | Low | **OPEN** | Phase 3 §8. Not re-inspected in this phase | Programs, Courses, PLO and College Goal views | Optional cosmetic cleanup |
 | **R-01** | **Worktree gitlinks are committed and pushed** (new in this phase, §3.3) | Low (repo hygiene) | **OPEN** | `git ls-tree HEAD .claude/worktrees/` shows two `160000` entries (`phase-11-17` → `4445f17`, `phase-11-18` → `e47d77b`), added by `e47d77b` and `1f557b5`, with no `.gitmodules`. `origin/feature/database-setup` = `1f557b5` | repo root `.claude/worktrees/*` | `git rm --cached` both paths and add `.claude/worktrees/` to `.gitignore`, in a commit you approve |
@@ -166,6 +166,13 @@ Two other items from Phase 7 §8.7 were listed as decisions:
 - login when the re-hash fails
 
 Phase 6 §1 items 2 and 4 implemented both. `Program.cs:172` confirms the opt-in exists, so they are not counted as open.
+
+> **Tracker update, G-17 and G-18.1 (2026-12-01):**
+> - **G-17 (observation):** U-02 and U-03 were observed at runtime by the user during manual Instructor testing (`G-17-Runtime-Verification-Report.md` §4). No code was changed in G-17, and both items stayed OPEN.
+> - The placeholder finding is the existing **U-03**, so no new ID was assigned.
+> - **G-18.1 (fix and verification):** both items were fixed in `Views/Shared/_Layout.cshtml` (`G-18.1-UI-Fix-Implementation-Report.md`). The user then verified them manually in the browser on all sidebar pages, and both statuses moved to **FIXED — Runtime verified**.
+> - The fix is in the working tree only and is **not yet committed**. The commit hash will be added once the commit is approved.
+> - IDs and severities (Low) are **unchanged**. No other row was changed by this update.
 
 ### 2.4 Duplicates, conflicts and missing reports
 
