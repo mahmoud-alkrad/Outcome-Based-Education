@@ -4,14 +4,10 @@
     ViewData["Title"] = "Program";
     ViewData["Description"] = "Manage Programs";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    // Phase 3: create/edit/delete are AdminOnly on the server; only show them to users who pass that policy.
+    var canManage = (await AuthorizationService.AuthorizeAsync(User, AppPolicies.AdminOnly)).Succeeded;
 }
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manage Programs</title>
     <style>
         /* نفس التصميم السابق */
         * {
@@ -352,8 +348,6 @@
             }
         }
     </style>
-</head>
-<body>
     <div class="container">
         <div class="header">
             <h1>Manage Programs</h1>
@@ -380,7 +374,10 @@
                 <div class="search-box">
                     <input type="text" id="searchInput" placeholder="Search programs...">
                 </div>
-                <button class="btn btn-primary" onclick="openModal('add')">+ Add New Program</button>
+                @if (canManage)
+                {
+                    <button class="btn btn-primary" onclick="openModal('add')">+ Add New Program</button>
+                }
             </div>
 
             <div class="table-container">
@@ -393,7 +390,10 @@
                             <th>Name (Arabic)</th>
                             <th>Created At</th>
                             <th>Status</th>
-                            <th>Actions</th>
+                            @if (canManage)
+                            {
+                                <th>Actions</th>
+                            }
                         </tr>
                     </thead>
                     <tbody id="programsTableBody">
@@ -447,6 +447,7 @@
     <script>
         // 1. Load Data from Server
         let programs = @Html.Raw(Json.Serialize(Model));
+        const canManage = @Json.Serialize(canManage); // Phase 3: UI only, the server enforces AdminOnly
 
         let currentEditId = null;
         let modalMode = 'add'; // 'add' or 'edit'
@@ -545,6 +546,7 @@
             try {
                 const response = await fetch(url, {
                     method: 'POST',
+                    headers: { 'RequestVerificationToken': getAntiForgeryToken() },
                     body: formData
                 });
 
@@ -555,8 +557,7 @@
                     // Reload page to reflect changes
                     window.location.reload();
                 } else {
-                    const errorText = await response.text();
-                    alert('Error from server: ' + errorText);
+                    await showRequestError(response, 'Error from server');
                 }
             } catch (error) {
                 console.error('Error:', error);
@@ -574,6 +575,7 @@
 
                     const response = await fetch(`/Program/DeleteProgram`, {
                         method: 'POST',
+                        headers: { 'RequestVerificationToken': getAntiForgeryToken() },
                         body: formData
                     });
 
@@ -582,7 +584,7 @@
                         alert('Deleted Successfully!'); // رسالة نجاح
                         window.location.reload();       // تحديث الصفحة لإخفاء السطر المحذوف
                     } else {
-                        alert('Failed to delete. Try again.');
+                        await showRequestError(response, 'Failed to delete');
                     }
                 } catch (error) {
                     console.error('Error:', error);
@@ -596,7 +598,7 @@
             tbody.innerHTML = '';
 
             if (filteredPrograms.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No Programs Found</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${canManage ? 7 : 6}" class="empty-state">No Programs Found</td></tr>`;
                 return;
             }
 
@@ -605,21 +607,23 @@
                 const statusText = program.isActive ? 'True' : 'False';
                 const dateDisplay = formatDate(program.createdAt);
 
-                const row = `
-                    <tr>
-                        <td>${program.id}</td>
-                        <td>${program.code}</td>
-                        <td>${program.nameEn}</td>
-                        <td>${program.nameAr}</td>
-                        <td>${dateDisplay}</td>
-                        <td><span class="status-badge ${statusClass}">${statusText}</span></td>
-                        <td>
-                            <button class="btn btn-small btn-edit" onclick="openModal('edit', ${program.id})">Edit</button>
-                            <button class="btn btn-small btn-delete" onclick="deleteProgram(${program.id})">Delete</button>
-                        </td>
-                    </tr>
-                `;
-                tbody.innerHTML += row;
+                // OBE-06: build the row with DOM APIs (textContent) instead of innerHTML.
+                const tr = document.createElement('tr');
+                tr.append(
+                    safeCell(program.id),
+                    safeCell(program.code),
+                    safeCell(program.nameEn),
+                    safeCell(program.nameAr),
+                    safeCell(dateDisplay),
+                    safeCell(statusText, { spanClass: 'status-badge ' + statusClass })
+                );
+                if (canManage) {
+                    tr.append(actionsCell(null, [
+                        actionButton('btn btn-small btn-edit', 'Edit', null, () => openModal('edit', program.id)),
+                        actionButton('btn btn-small btn-delete', 'Delete', null, () => deleteProgram(program.id))
+                    ]));
+                }
+                tbody.appendChild(tr);
             });
         }
 
@@ -645,5 +649,3 @@
             if (e.key === 'Escape') closeModal();
         });
     </script>
-</body>
-</html>

@@ -1,9 +1,11 @@
-﻿@using Microsoft.AspNetCore.Http
-@inject IHttpContextAccessor HttpContextAccessor
-@{
-    var userName = HttpContextAccessor.HttpContext.Session.GetString("CurrentUserName");
-    var RoleUser = HttpContextAccessor.HttpContext.Session.GetString("Role");
-}
+﻿@{
+    // OBE-01: user name and role come from the authenticated cookie claims.
+    var userName = User.Identity?.Name;
+    var RoleUser = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+    // U-02: highlight the sidebar item of the current section (was hard-coded on PLOs).
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    string NavActive(string controller) =>
+        string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase) ? "nav-item active" : "nav-item";
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -312,8 +314,83 @@
                 background: #94a3b8;
             }
     </style>
+    <script>
+        // OBE-11: antiforgery token for fetch() POST requests (sent as the RequestVerificationToken header).
+        function getAntiForgeryToken() {
+            const input = document.querySelector('#antiForgeryForm input[name="__RequestVerificationToken"]');
+            return input ? input.value : '';
+        }
+
+        // OBE-06: safe table-cell builders. Data is written with textContent, never parsed as HTML.
+        // opts: { spanClass, tdClass, dir, style }
+        function safeCell(value, opts = {}) {
+            const td = document.createElement('td');
+            if (opts.tdClass) td.className = opts.tdClass;
+            if (opts.dir) td.dir = opts.dir;
+            if (opts.style) td.style.cssText = opts.style;
+            const text = (value === null || value === undefined) ? '' : String(value);
+            if (opts.spanClass) {
+                const span = document.createElement('span');
+                span.className = opts.spanClass;
+                span.textContent = text;
+                td.appendChild(span);
+            } else {
+                td.textContent = text;
+            }
+            return td;
+        }
+
+        function actionButton(className, label, title, onClick) {
+            const btn = document.createElement('button');
+            btn.className = className;
+            btn.textContent = label;
+            if (title) btn.title = title;
+            btn.addEventListener('click', onClick);
+            return btn;
+        }
+
+        // Cell holding action buttons; wrapperClass (e.g. 'actions') adds an inner <div>.
+        function actionsCell(wrapperClass, buttons) {
+            const td = document.createElement('td');
+            const host = wrapperClass ? document.createElement('div') : td;
+            if (wrapperClass) { host.className = wrapperClass; td.appendChild(host); }
+            buttons.forEach((b, i) => {
+                if (i > 0) host.appendChild(document.createTextNode(' '));
+                host.appendChild(b);
+            });
+            return td;
+        }
+
+        // Phase 3: show a readable message for a failed fetch() response.
+        // 401/403 and antiforgery 400s have empty bodies; 5xx bodies may contain technical details, so they are not shown.
+        async function showRequestError(response, prefix = 'Error') {
+            let message;
+            if (response.status === 401) {
+                alert('Your session has expired. Please log in again.\nانتهت الجلسة، يرجى تسجيل الدخول مرة أخرى.');
+                window.location.href = '/User/Login';
+                return;
+            }
+            if (response.status === 403) {
+                message = 'You do not have permission to perform this action.\nليس لديك صلاحية لتنفيذ هذا الإجراء.';
+            } else if (response.status >= 500) {
+                message = `The server could not complete the request (HTTP ${response.status}). Please try again.`;
+            } else {
+                let text = '';
+                try { text = (await response.text()).trim(); } catch (e) { }
+                if (!text || text.startsWith('<')) {
+                    message = response.status === 400
+                        ? 'The request was rejected. Please reload the page and try again.'
+                        : `The request failed (HTTP ${response.status}).`;
+                } else {
+                    message = text;
+                }
+            }
+            alert(prefix + ': ' + message);
+        }
+    </script>
 </head>
 <body>
+    <div id="antiForgeryForm" hidden>@Html.AntiForgeryToken()</div>
     <!-- Mobile Menu Toggle -->
     <div class="mobile-menu-toggle" onclick="toggleSidebar()">
         <div class="hamburger">
@@ -339,28 +416,28 @@
         <!-- Navigation Menu -->
         <nav class="sidebar-nav">
        
-            <a class="nav-item" asp-action="GetProgram" asp-controller="Program">
+            <a class="@NavActive("Program")" asp-action="GetProgram" asp-controller="Program">
                 <span class="icon">📚</span>
                 <span class="label">Programs</span>
             </a>
-            <a  class="nav-item" asp-action="GetAllCollage" asp-controller="CollegeGoal" >
+            <a  class="@NavActive("CollegeGoal")" asp-action="GetAllCollage" asp-controller="CollegeGoal" >
                 <span class="icon">📋</span>
                 <span class="label">College & Dept Goals</span>
             </a>
 
-            <a asp-controller="Course" asp-action="GetAllCourse"  class="nav-item" >
+            <a asp-controller="Course" asp-action="GetAllCourse"  class="@NavActive("Course")" >
                 <span class="icon">📚</span>
                 <span class="label">Courses</span>
             </a>
 
-            <a class="nav-item"
+            <a class="@NavActive("CourseGoal")"
                asp-action="GetCourseGoals"
                asp-controller="CourseGoal">
                 <span class="icon">✓</span>
                 <span class="label">CLOs</span>
             </a>
           
-            <a  asp-controller="ProgramGoal" asp-action="GetProgramGoals"  class="nav-item active" >
+            <a  asp-controller="ProgramGoal" asp-action="GetProgramGoals"  class="@NavActive("ProgramGoal")" >
                 <span class="icon">🎯</span>
                 <span class="label">PLOs</span>
             </a>
@@ -378,12 +455,13 @@
 
 
 
-            <a asp-action="Login" asp-controller="User">
-                <button class="logout-btn" onclick="logout()">
+            <form id="logoutForm" method="post" action="/User/Logout" style="margin:0">
+                @Html.AntiForgeryToken()
+                <button type="button" class="logout-btn" onclick="logout()">
                 <span class="icon">🚪</span>
                 <span>Logout</span>
 				</button>
-			</a>
+			</form>
 		</div>
     </aside>
 
@@ -396,12 +474,6 @@
             </div>
         </div>
         @RenderBody()
-        <div class="content-card">
-            <p style="color: #64748b; line-height: 1.8;">
-                This is the main content area. You can replace this with your actual content.
-                The sidebar navigation is fully functional with hover effects and active states.
-            </p>
-        </div>
     </main>
 
     <script>
@@ -450,9 +522,8 @@
         // Logout function
         function logout() {
             if (confirm('Are you sure you want to logout?')) {
-                // In a real application, this would handle the logout process
-                alert('Logging out...');
-                window.location.href = 'User/Login';
+                // OBE-18: POST with antiforgery token; the server signs out and clears the session.
+                document.getElementById('logoutForm').submit();
             }
         }
 

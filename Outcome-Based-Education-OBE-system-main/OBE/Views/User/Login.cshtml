@@ -1,5 +1,9 @@
 ﻿@{
     Layout = null;
+    // NEW-09: after a failed login the email field came back empty. Model binding records the submitted value in
+    // ModelState (AttemptedValue); re-render it from there, as Register does (NEW-08). On a GET ModelState is empty,
+    // the value is null and Razor omits the value attribute. The password is deliberately never read or echoed.
+    var attemptedEmail = ViewData.ModelState.TryGetValue("email", out var emailEntry) ? emailEntry?.AttemptedValue : null;
 }
 
 <!DOCTYPE html>
@@ -254,6 +258,13 @@
                 transform: translateY(0);
             }
 
+        /* Server-side validation summary */
+        .validation-summary-valid { display: none; }
+        .validation-summary-errors { color: var(--accent); font-size: 0.85rem; margin-bottom: 1rem; }
+            .validation-summary-errors ul { list-style: none; margin: 0; padding: 0; }
+        /* NEW-07: one-time notice after a successful registration */
+        .register-success { color: #15803d; font-size: 0.85rem; margin-bottom: 1rem; }
+
         .validation-error {
             color: var(--accent);
             font-size: 0.75rem;
@@ -318,6 +329,18 @@
         </div>
 
         <form action="/User/Login" method="POST" class="form-wrapper" id="loginForm">
+            @Html.AntiForgeryToken()
+            @* NEW-11: carries the local return URL (validated by UserController.Login) through the POST. *@
+            @if (ViewData[OBE.Controllers.UserController.ReturnUrlViewDataKey] is string returnUrl)
+            {
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+            }
+            @Html.ValidationSummary(false, "", new { role = "alert" })
+            @* NEW-07: shown once after a successful registration (UserController.Register redirects here). *@
+            @if (TempData[OBE.Controllers.UserController.RegisteredTempDataKey] is true)
+            {
+                <div class="register-success" role="status">Registration successful. Please log in.</div>
+            }
             <div class="form-group">
                 <label for="email">Email Address</label>
                 <input type="email"
@@ -325,7 +348,8 @@
                        name="email"
                        placeholder="your.email@example.com"
                        required
-                       autocomplete="email">
+                       autocomplete="email"
+                       value="@attemptedEmail">
                 <div class="validation-error">Please enter a valid email address</div>
             </div>
 

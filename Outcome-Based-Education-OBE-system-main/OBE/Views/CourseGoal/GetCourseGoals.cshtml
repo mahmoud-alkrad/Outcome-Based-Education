@@ -6,12 +6,6 @@
     Layout = "~/Views/Shared/_Layout.cshtml";    
 }
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Course Learning Outcomes (CLOs)</title>
     <style>
         * {
             margin: 0;
@@ -474,8 +468,6 @@
 
         }
     </style>
-</head>
-<body>
     <div class="container">
         <!-- Page Header -->
         <div class="page-header">
@@ -493,6 +485,9 @@
         <div class="filter-section">
             <label class="filter-label">Select Course</label>
             <select class="filter-select" id="courseFilter" onchange="filterByCourse()">
+                @* NEW-14: "All Courses" (empty value) matches the unfiltered table shown on load; filterByCourse() and
+                   openModal('add') already treat an empty value as "no course filter". *@
+                <option value="">All Courses</option>
                 @if (ViewBag.Course != null)
                 {
                     foreach (var prog in ViewBag.Course)
@@ -535,6 +530,9 @@
                     <div class="form-group">
                         <label>Course <span class="required">*</span></label>
                         <select id="courseId" required>
+                            @* NEW-15: empty first option, so "Add New CLO" without a course filter no longer defaults to the
+                               first course; saveCLO() already refuses an empty courseId ("Please fill in all required fields"). *@
+                            <option value="">-- Select Course --</option>
                             @if (ViewBag.Course != null)
                             {
                                 foreach (var prog in ViewBag.Course)
@@ -618,30 +616,27 @@
         tbody.innerHTML = '';
 
         if (filteredCLOs.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px;">No CLOs Found</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:20px;">No CLOs Found</td></tr>`;
             return;
         }
 
         filteredCLOs.forEach((clo, index) => {
             const progObj = allPrograms.find(p => p.id === clo.courseId);
-                const courseName = progObj ? progObj.name : 'Unknown Program';
-            const row = `
-                <tr>
-                    <td>${clo.id}</td>
-                    <td><span class="clo-code">${clo.code}</span></td>
-                    <td><span class="clo-code">${courseName}</span></td>
-                    <td>${clo.descriptionEn}</td>
-                    <td dir="rtl">${clo.descriptionAr}</td>
-                    
-                    <td>
-                        <div class="actions">
-                            <button class="btn-icon btn-edit" onclick="openModal('edit', ${index})">✏️</button>
-                            <button class="btn-icon btn-delete" onclick="deleteCLO(${clo.id})">🗑️</button>
-                        </div>
-                    </td>
-                </tr>
-            `;
-            tbody.innerHTML += row;
+                const courseName = progObj ? progObj.name : 'Unknown Course';
+            // OBE-06: build the row with DOM APIs (textContent) instead of innerHTML.
+            const tr = document.createElement('tr');
+            tr.append(
+                safeCell(clo.id),
+                safeCell(clo.code, { spanClass: 'clo-code' }),
+                safeCell(courseName, { spanClass: 'clo-code' }),
+                safeCell(clo.descriptionEn),
+                safeCell(clo.descriptionAr, { dir: 'rtl' }),
+                actionsCell('actions', [
+                    actionButton('btn-icon btn-edit', '✏️', null, () => openModal('edit', index)),
+                    actionButton('btn-icon btn-delete', '🗑️', null, () => deleteCLO(clo.id))
+                ])
+            );
+            tbody.appendChild(tr);
         });
     }
 
@@ -707,6 +702,7 @@
         try {
             const response = await fetch(url, {
                 method: 'POST',
+                headers: { 'RequestVerificationToken': getAntiForgeryToken() },
                 body: formData
             });
 
@@ -714,8 +710,7 @@
                 alert('Saved Successfully!');
                 location.reload(); // تحديث الصفحة لرؤية البيانات من الداتا بيس
             } else {
-                const text = await response.text();
-                alert('Error: ' + text);
+                await showRequestError(response);
             }
         } catch (error) {
             console.error(error);
@@ -735,6 +730,7 @@
         try {
             const response = await fetch('/CourseGoal/DeleteCourseGoal', {
                 method: 'POST',
+                headers: { 'RequestVerificationToken': getAntiForgeryToken() },
                 body: formData
             });
 
@@ -742,7 +738,7 @@
                 alert('Deleted Successfully!');
                 location.reload();
             } else {
-                alert('Error deleting item');
+                await showRequestError(response, 'Error deleting item');
             }
         } catch (error) {
             console.error(error);
@@ -750,5 +746,3 @@
         }
     }
 </script>
-</body>
-</html>

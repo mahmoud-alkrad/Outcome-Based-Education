@@ -1,5 +1,10 @@
 ﻿@{
     Layout = null;
+    // NEW-08: after a failed POST the inputs came back empty. Model binding records each submitted form value in
+    // ModelState (AttemptedValue), so re-render the safe fields from there. On a GET ModelState is empty, the value
+    // is null and Razor omits the value attribute. The password is deliberately never read here and never echoed.
+    Func<string, string?> attemptedValue = key =>
+        ViewData.ModelState.TryGetValue(key, out var entry) ? entry?.AttemptedValue : null;
 }
 
 <!DOCTYPE html>
@@ -311,6 +316,11 @@
                 transform: translateY(0);
             }
 
+        /* Server-side validation summary */
+        .validation-summary-valid { display: none; }
+        .validation-summary-errors { color: var(--accent); font-size: 0.85rem; margin-bottom: 1rem; }
+            .validation-summary-errors ul { list-style: none; margin: 0; padding: 0; }
+
         .validation-error {
             color: var(--accent);
             font-size: 0.75rem;
@@ -368,6 +378,8 @@
         </div>
 
         <form action="/User/Register" method="POST" class="form-wrapper" id="registrationForm">
+            @Html.AntiForgeryToken()
+            @Html.ValidationSummary(false, "", new { role = "alert" })
             <div class="form-group">
                 <label for="email">
                     Email Address <span class="required">*</span>
@@ -377,7 +389,9 @@
                        name="email"
                        placeholder="your.email@example.com"
                        required
-                       autocomplete="email">
+                       maxlength="255"
+                       autocomplete="email"
+                       value="@attemptedValue("email")">
                 <div class="validation-error">Please enter a valid email address</div>
             </div>
 
@@ -405,7 +419,8 @@
                        name="programId"
                        placeholder="Enter program identifier"
                        required
-                       min="1">
+                       min="1"
+                       value="@attemptedValue("programId")">
                 <div class="validation-error">Please enter a valid program ID</div>
             </div>
 
@@ -419,7 +434,9 @@
                            name="name_ar"
                            placeholder="الاسم بالعربية"
                            required
-                           dir="rtl">
+                           maxlength="255"
+                           dir="rtl"
+                           value="@attemptedValue("name_ar")">
                     <div class="validation-error">الرجاء إدخال الاسم بالعربية</div>
                 </div>
 
@@ -431,7 +448,9 @@
                            id="name_en"
                            name="name_en"
                            placeholder="Name in English"
-                           required>
+                           required
+                           maxlength="255"
+                           value="@attemptedValue("name_en")">
                     <div class="validation-error">Please enter your name in English</div>
                 </div>
             </div>

@@ -3,17 +3,11 @@
     ViewData["Title"] = "Program Goals";
    
     ViewData["Description"] = "Manage ProgramGoals ";
-    Layout = "~/Views/Shared/_Layout.cshtml";    
-
-    
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    // Phase 3: create/edit/delete are AdminOnly on the server; only show them to users who pass that policy.
+    var canManage = (await AuthorizationService.AuthorizeAsync(User, AppPolicies.AdminOnly)).Succeeded;
 }
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Program Learning Outcomes (PLOs)</title>
     <style>
         /* (نفس تنسيقات الـ CSS السابقة تماماً - لم أغير عليها شيء) */
         * {
@@ -422,18 +416,19 @@
             }
         }
     </style>
-</head>
-<body>
     <div class="container">
         <div class="page-header">
             <div class="header-content">
                 <h1>Program Learning Outcomes (PLOs)</h1>
                 <p>Manage learning outcomes at the program level</p>
             </div>
-            <button class="btn-add" onclick="openModal('add')">
-                <span>+</span>
-                <span>Add New PLO</span>
-            </button>
+            @if (canManage)
+            {
+                <button class="btn-add" onclick="openModal('add')">
+                    <span>+</span>
+                    <span>Add New PLO</span>
+                </button>
+            }
         </div>
 
         <div class="table-container">
@@ -445,17 +440,23 @@
                         <th>Title (English)</th>
                         <th>Title (Arabic)</th>
                         <th>Description</th>
-                        <th>Actions</th>
+                        @if (canManage)
+                        {
+                            <th>Actions</th>
+                        }
                     </tr>
                 </thead>
                 <tbody id="plosTableBody">
                     @if (!Model.Any())
                     {
                         <tr>
-                            <td colspan="6">
+                            <td colspan="@(canManage ? 6 : 5)">
                                 <div class="empty-state">
                                     <h3>No PLOs Found</h3>
-                                    <p>Start by adding a new Program Learning Outcome</p>
+                                    @if (canManage)
+                                    {
+                                        <p>Start by adding a new Program Learning Outcome</p>
+                                    }
                                 </div>
                             </td>
                         </tr>
@@ -470,12 +471,15 @@
                                 <td class="plo-title">@plo.TitleEn</td>
                                 <td class="plo-title" dir="rtl">@plo.TitleAr</td>
                                 <td class="plo-description">@plo.DescriptionEn</td>
-                                <td>
-                                    <div class="actions">
-                                        <button class="btn-icon btn-edit" onclick="openModal('edit', @plo.Id)" title="Edit">✏️</button>
-                                        <button class="btn-icon btn-delete" onclick="deletePLO(@plo.Id)" title="Delete">🗑️</button>
-                                    </div>
-                                </td>
+                                @if (canManage)
+                                {
+                                    <td>
+                                        <div class="actions">
+                                            <button class="btn-icon btn-edit" onclick="openModal('edit', @plo.Id)" title="Edit">✏️</button>
+                                            <button class="btn-icon btn-delete" onclick="deletePLO(@plo.Id)" title="Delete">🗑️</button>
+                                        </div>
+                                    </td>
+                                }
                             </tr>
                         }
                     }
@@ -511,6 +515,8 @@
                                 }
                             }
                         </select>
+                        @* OBE-16: a PLO's program cannot be changed (EditProgramGoal refuses a different program), so the dropdown is read-only when editing. *@
+                        <small id="programEditNote" hidden>The program cannot be changed when editing a PLO. / لا يمكن تغيير البرنامج عند تعديل مخرج التعلم.</small>
                     </div>
                     <div class="form-row">
                         <div class="form-group">
@@ -569,6 +575,10 @@
             // تنظيف الحقول
             form.reset();
 
+            // OBE-16 (UI): the program can be chosen on create only; on edit the server refuses a different program.
+            document.getElementById('selectProgramId').disabled = (mode !== 'add');
+            document.getElementById('programEditNote').hidden = (mode === 'add');
+
             if (mode === 'add') {
                 modalTitle.textContent = 'Add New PLO';
                 document.getElementById('ploId').value = '';
@@ -579,6 +589,8 @@
 
                 if(plo) {
                     document.getElementById('ploId').value = plo.id;
+                    // OBE-07: show the goal's current program instead of forcing a re-selection on edit
+                    document.getElementById('selectProgramId').value = plo.programId ?? '';
                     document.getElementById('code').value = plo.code;
                     document.getElementById('TitleEn').value = plo.titleEn;
                     document.getElementById('TitleAr').value = plo.titleAr;
@@ -608,20 +620,24 @@
             const descriptionAr = document.getElementById('DescriptionAr').value;
 
             // 2. (تصحيح مهم) التحقق من أن المستخدم اختار برنامجاً
-            if (!programId) {
+            if (modalMode === 'add' && !programId) {
                 alert('Please select a Program first!');
                 return; // توقف هنا ولا تكمل
             }
 
-            // التحقق من باقي الحقول
-            if (!code || !titleEn || !titleAr) {
+            // التحقق من باقي الحقول — the server requires the descriptions too (create and edit)
+            if (!code.trim() || !titleEn.trim() || !titleAr.trim() || !descriptionEn.trim() || !descriptionAr.trim()) {
                 alert('Please fill in all required fields');
                 return;
             }
 
             // 3. تجهيز البيانات
             const formData = new FormData();
-            formData.append('ProgramId', programId); // إرسال رقم البرنامج
+            // OBE-16: the program is sent only when creating. On edit it is fixed (dropdown disabled), and the
+            // server refuses a different program instead of ignoring it.
+            if (modalMode === 'add') {
+                formData.append('ProgramId', programId); // إرسال رقم البرنامج
+            }
             formData.append('code', code);
             formData.append('TitleEn', titleEn);
             formData.append('TitleAr', titleAr);
@@ -641,6 +657,7 @@
             try {
                 const response = await fetch(url, {
                     method: 'POST',
+                    headers: { 'RequestVerificationToken': getAntiForgeryToken() },
                     body: formData
                 });
 
@@ -649,9 +666,7 @@
                     closeModal();
                     window.location.reload();
                 } else {
-                    const errorText = await response.text();
-                    alert('Error: ' + errorText);
-                    console.error(errorText);
+                    await showRequestError(response);
                 }
             } catch (error) {
                 console.error('Error:', error);
@@ -671,6 +686,7 @@
                     // تأكد من وجود دالة DeletePlo في الكنترولر
                     const response = await fetch('/ProgramGoal/DeleteProgramGoal', {
                         method: 'POST',
+                        headers: { 'RequestVerificationToken': getAntiForgeryToken() },
                         body: formData
                     });
 
@@ -678,7 +694,7 @@
                         alert('Deleted Successfully!');
                         window.location.reload();
                     } else {
-                        alert('Failed to delete');
+                        await showRequestError(response, 'Failed to delete');
                     }
                 } catch (error) {
                     console.error('Error:', error);
@@ -695,5 +711,3 @@
             if (e.key === 'Escape') closeModal();
         });
     </script>
-</body>
-</html>
