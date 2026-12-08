@@ -4,6 +4,8 @@ public static class AppRoles
 {
     public const string Admin = "Admin";
     public const string Instructor = "Instructor";
+    public const string Student = "Student";
+    public const string ProgramCoordinator = "ProgramCoordinator";
 
     /// <summary>Roles that may be assigned. Public registration always uses <see cref="Instructor"/>.</summary>
     public static readonly IReadOnlyList<string> All = new[] { Admin, Instructor };
