@@ -28,3 +28,18 @@ appsettings.*.local.json
 
 # Local Git worktrees (R-01): never track them; they were committed as stray gitlinks in e47d77b/1f557b5
 .claude/worktrees/
+
+# Phase 17.2: SQL Server backups and database files
+*.bak
+*.mdf
+*.ldf
+# Archives and editor copies
+*.zip
+* - Copy.*
+# Curriculum import run reports (ST2-4) if ever directed inside the repo
+OBE_Import_Reports/
+curriculum-import-*.json
+curriculum-import-*.md
+# Dataset sources (shared privately, never in Git)
+OBE_Software_Engineering_Dataset_*.zip
+OBE_V1.5_*.csv
