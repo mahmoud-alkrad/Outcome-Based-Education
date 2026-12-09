@@ -65,6 +65,7 @@
             <label class="filter-label">Select Program</label>
             <select class="filter-select" id="programFilter" onchange="filterByProgram()">
                 <option value="all">All Programs</option>
+                <option value="shared">Shared / Common Courses</option>
                 @if (ViewBag.Programs != null)
                 {
                     foreach (var prog in ViewBag.Programs)
@@ -106,9 +107,9 @@
             <div class="modal-body">
                 <form id="courseForm">
                     <div class="form-group">
-                        <label>Program <span class="required">*</span></label>
-                        <select id="programId" required>
-                            <option value="">-- Select Program --</option>
+                        <label>Program</label>
+                        <select id="programId">
+                            <option value="">Shared / Common Course (No Program)</option>
                             @if (ViewBag.Programs != null)
                             {
                                 foreach (var prog in ViewBag.Programs)
@@ -134,8 +135,8 @@
                             <input type="text" id="NameAr" placeholder="اسم المقرر بالعربية" required dir="rtl" maxlength="255">
                         </div>
                         <div class="form-group">
-                            <label>Mark <span class="required">*</span></label>
-                            <input type="number" id="Mark" required step="0.01">
+                            <label>Mark (optional: leave empty if no official mark)</label>
+                            <input type="number" id="Mark" step="0.01">
                         </div>
                     </div>
 
@@ -188,6 +189,8 @@
             const selectedProgram = document.getElementById('programFilter').value;
             if (selectedProgram === 'all') {
                 filteredCourses = [...courses];
+            } else if (selectedProgram === 'shared') {
+                filteredCourses = courses.filter(course => course.programId == null);
             } else {
                 filteredCourses = courses.filter(course => course.programId == selectedProgram);
             }
@@ -205,7 +208,7 @@
 
             filteredCourses.forEach((course, index) => {
                 const progObj = allPrograms.find(p => p.id === course.programId);
-                const programName = progObj ? progObj.name : 'Unknown Program';
+                const programName = progObj ? progObj.name : (course.programId == null ? 'Shared / Common Course' : 'Unknown Program');
                 const dateStr = course.createdAt ? new Date(course.createdAt).toLocaleDateString() : '-';
 
                 // ============== [تعديل 2: منطق الألوان] ==============
@@ -231,7 +234,8 @@
                     safeCell(programName, { spanClass: 'program-badge' }),
                     safeCell(course.nameEn),
                     safeCell(course.nameAr, { dir: 'rtl' }),
-                    safeCell(course.mark, { spanClass: markClass }),
+                    // MK8: no official mark is shown as "—" (no colour), never as 0.
+                    course.mark == null ? safeCell('—') : safeCell(course.mark, { spanClass: markClass }),
                     safeCell(dateStr, { tdClass: 'date-text' })
                 );
                 if (canManage) {
@@ -261,12 +265,12 @@
                 const course = filteredCourses[index]; 
                 
                 document.getElementById('courseId').value = course.id;
-                document.getElementById('programId').value = course.programId;
+                document.getElementById('programId').value = course.programId == null ? '' : course.programId;
                 document.getElementById('Code').value = course.code;
                 
                 document.getElementById('NameEn').value = course.nameEn;
                 document.getElementById('NameAr').value = course.nameAr
-                document.getElementById('Mark').value = course.mark;
+                document.getElementById('Mark').value = course.mark == null ? '' : course.mark;
             }
             if(modal) modal.classList.add('active');
         }
@@ -285,24 +289,37 @@
             const code = document.getElementById('Code').value;
             const nameEn = document.getElementById('NameEn').value;
             const nameAr = document.getElementById('NameAr').value;
-            const mark = document.getElementById('Mark').value;
-            if (!programId || !code || !nameEn || !nameAr) {
+            const markInput = document.getElementById('Mark');
+            const mark = markInput.value;
+            if (!code || !nameEn || !nameAr) {
                 alert('Please fill in all required fields');
                 return;
             }
-            // OBE-19 (UI): Mark is required; an empty value would otherwise be saved as 0 (shown as a fail).
-            // type="number" returns '' for both empty and non-numeric input.
-            // OBE-19: at most 2 decimal places, as the server requires (courses.mark is decimal(18, 2)).
+            // MK8: Mark is optional. An empty field means "no official mark" and is not sent, so the server stores NULL
+            // (never 0). type="number" returns '' for both empty and non-numeric input, so badInput tells them apart:
+            // non-numeric text is rejected, not treated as "no mark".
+            // OBE-19: a supplied mark has at most 2 decimal places, as the server requires (courses.mark is decimal(18, 2)).
+            const invalidMarkText = 'Please enter a valid mark (at most 2 decimal places), or leave it empty if no official mark is available / يرجى إدخال علامة صحيحة (بحد أقصى منزلتين عشريتين)، أو تركها فارغة إذا لم تتوفر علامة رسمية';
+            const hasMark = mark.trim() !== '';
+            if (markInput.validity.badInput) {
+                alert(invalidMarkText);
+                return;
+            }
             const markNum = Number(mark);
-            if (mark.trim() === '' || isNaN(markNum) || Math.round(markNum * 100) / 100 !== markNum) {
-                alert('Please enter a valid mark (at most 2 decimal places) / يرجى إدخال علامة صحيحة (بحد أقصى منزلتين عشريتين)');
+            if (hasMark && (isNaN(markNum) || Math.round(markNum * 100) / 100 !== markNum)) {
+                alert(invalidMarkText);
                 return;
             }
 
             const formData = new FormData();
-            formData.append('programId', programId);
+            // An empty program selection represents a shared course (ProgramId = null).
+            if (programId !== '') {
+                formData.append('programId', programId);
+            }
             formData.append('Code', code);
-             formData.append('Mark', mark);
+            if (hasMark) {
+                formData.append('Mark', mark);
+            }
             formData.append('NameEn', nameEn);
             formData.append('NameAr', nameAr);
             

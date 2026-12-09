@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OBE.Models;
 using OBE.Models.Inputs;
+using System.Data;
 using OBE.Security;
+using OBE.Services;
 using OBE.Validation;
 
 namespace OBE.Controllers
@@ -13,16 +15,19 @@ namespace OBE.Controllers
     {
         private readonly AppDbContext _db;
         private readonly ILogger<CourseGoalController> _logger;
-        public CourseGoalController(AppDbContext db, ILogger<CourseGoalController> logger)
+        private readonly CourseProgramScope _scope;
+        public CourseGoalController(AppDbContext db, ILogger<CourseGoalController> logger, CourseProgramScope scope)
         {
             _db = db;
             _logger = logger;
+            _scope = scope;
         }
 
-        // NEW-03: returned when an update asks to move a CLO that is mapped to PLOs to a course in another program.
+        // NEW-03 (Phase 16.4, IP16-D2): returned when an update asks to move a CLO that is mapped to PLOs to a course that
+        // is not linked (program_courses) to every program of those PLOs.
         private const string CourseGoalHasMappingsMessage =
-            "This course goal (CLO) cannot be moved to a course in another program because it is mapped to program goals (PLOs). Remove those mappings first. / " +
-            "لا يمكن نقل هدف المقرر (CLO) إلى مقرر في برنامج آخر لأنه مرتبط بأهداف البرنامج (PLOs). يرجى إزالة هذه الارتباطات أولاً.";
+            "This course goal (CLO) cannot be moved to this course because it is mapped to program goals (PLOs) of a program the course is not linked to. Remove those mappings first, or link the course to those programs. / " +
+            "لا يمكن نقل هدف المقرر (CLO) إلى هذا المقرر لأنه مرتبط بأهداف (PLOs) برنامج غير مرتبط بهذا المقرر. يرجى إزالة هذه الارتباطات أولاً، أو ربط المقرر بتلك البرامج.";
 
         // OBE-15 / OBE-13: same rule for create and update (the form requires course, code and both descriptions).
         // Returns an error response, or null when valid.
@@ -93,18 +98,29 @@ namespace OBE.Controllers
             {
                 return invalid;
             }
+            // Phase 16.4: the mapping check below and the save run in one serializable transaction, so a concurrent unlink
+            // (ProgramCourseController, also serializable) cannot remove a link the check relied on. Disposed = rolled back.
+            using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
             var existingCourseGoal = _db.CourseGoals.Find(courseGoal.Id);
             if (existingCourseGoal == null)
             {
                 return NotFound("Course goal not found.");
             }
-            // NEW-03: moving a mapped CLO to a course in another program would turn its PLO mappings
-            // (program_goal_course_goal) into cross-program mappings. The target course was validated above.
+            // NEW-03 (Phase 16.4, IP16-D2): a CLO may only be mapped to PLOs of programs explicitly linked to its course.
+            // A mapped CLO can therefore move only to a course linked (program_courses) to every program of its mapped
+            // PLOs. Replaces the Course.ProgramId comparison, under which two shared courses (both NULL) looked equal.
+            // A mapped PLO without a program cannot be checked against links, so the move is refused (conservative).
+            // The target course was validated above.
             if (courseGoal.CourseId != existingCourseGoal.CourseId)
             {
-                var currentProgramId = _db.Courses.Where(c => c.Id == existingCourseGoal.CourseId).Select(c => c.ProgramId).FirstOrDefault();
-                var targetProgramId = _db.Courses.Where(c => c.Id == courseGoal.CourseId).Select(c => c.ProgramId).FirstOrDefault();
-                if (targetProgramId != currentProgramId && _db.ProgramGoalCourseGoals.Any(m => m.CourseGoalId == existingCourseGoal.Id))
+                var mappedProgramIds = _db.ProgramGoalCourseGoals
+                    .Where(m => m.CourseGoalId == existingCourseGoal.Id)
+                    .Select(m => m.ProgramGoal == null ? null : m.ProgramGoal.ProgramId)
+                    .Distinct()
+                    .ToList();
+                if (mappedProgramIds.Count > 0
+                    && (mappedProgramIds.Any(p => !p.HasValue)
+                        || !_scope.IsLinkedToAllPrograms(courseGoal.CourseId!.Value, mappedProgramIds.Select(p => p!.Value))))
                 {
                     return Conflict(CourseGoalHasMappingsMessage);
                 }
@@ -122,6 +138,7 @@ namespace OBE.Controllers
             {
                 return Conflict(InputValidation.SaveFailedMessage);
             }
+            transaction.Commit();
             return Ok(existingCourseGoal);
         }
         [HttpPost]

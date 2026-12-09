@@ -43,6 +43,12 @@ builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(conn
 // OBE-02: password hashing (PBKDF2, ASP.NET Core Identity format).
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<UserPasswordService>();
+// Phase 16.1: read-only course-program scope (program_courses is authoritative, IP16-D1).
+builder.Services.AddScoped<OBE.Services.CourseProgramScope>();
+// Stage 2: Admin-only curriculum import (Dataset V1.5 -> SE). Off unless CurriculumImport:Enabled is supplied for the run.
+builder.Services.Configure<OBE.Services.CurriculumImport.CurriculumImportOptions>(
+    builder.Configuration.GetSection(OBE.Services.CurriculumImport.CurriculumImportOptions.Section));
+builder.Services.AddScoped<OBE.Services.CurriculumImport.CurriculumImportService>();
 
 // OBE-01: cookie authentication with claims.
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

@@ -148,6 +148,12 @@ namespace OBE.Controllers
                 {
                     return Conflict(InputValidation.ProgramHasCrossProgramMappingsMessage);
                 }
+                // Phase 13.2 (PC-R12): program_courses has Restrict on both keys. A delete is refused when this program has
+                // links, or when one of its own courses (removed by the courses.program_id cascade) has links.
+                if (_db.ProgramCourses.Any(pc => pc.ProgramId == id || pc.Course.ProgramId == id))
+                {
+                    return Conflict(InputValidation.ProgramHasCourseLinksMessage);
+                }
                 _db.Programs.Remove(program);
                 // OBE-17: kept for races (a user or mapping added after the checks above) and any other refusal.
                 // Logged server-side; the client gets a generic message.
