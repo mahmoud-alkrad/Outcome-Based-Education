@@ -24,4 +24,7 @@ public partial class Program
     public virtual ICollection<ProgramGoal> ProgramGoals { get; set; } = new List<ProgramGoal>();
 
     public virtual ICollection<User> Users { get; set; } = new List<User>();
+
+    // Phase 13.2: courses explicitly linked to this program (program_courses).
+    public virtual ICollection<ProgramCourse> ProgramCourses { get; set; } = new List<ProgramCourse>();
 }

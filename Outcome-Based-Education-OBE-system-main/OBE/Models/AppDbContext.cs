@@ -31,6 +31,9 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<ProgramGoalCourseGoal> ProgramGoalCourseGoals { get; set; }
 
+    // Phase 13.2: program_courses (PC-R1 to PC-R13).
+    public virtual DbSet<ProgramCourse> ProgramCourses { get; set; }
+
     public virtual DbSet<User> Users { get; set; }
 
     // OBE-03: no hard-coded connection string. Options are supplied through DI from configuration
@@ -118,7 +121,9 @@ public partial class AppDbContext : DbContext
 
             entity.HasOne(d => d.Program).WithMany(p => p.Courses)
                 .HasForeignKey(d => d.ProgramId)
-                .OnDelete(DeleteBehavior.Cascade)
+                // Phase 16.7 (IP16-D5, IP14): deleting a program must never delete its courses (and their CLOs) silently.
+                // ON DELETE NO ACTION: a program that still has courses is refused by the database.
+                .OnDelete(DeleteBehavior.NoAction)
                 .HasConstraintName("FK__courses__program__4F7CD00D");
         });
 
@@ -231,6 +236,33 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.ProgramId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("FK__program_g__progr__4AB81AF0");
+        });
+
+        // Phase 13.2 (PC-R6 to PC-R8): composite key, CreatedAt only, and no cascade in either direction, so a program or
+        // course with links cannot be deleted and unlinking never deletes the course.
+        modelBuilder.Entity<ProgramCourse>(entity =>
+        {
+            entity.HasKey(e => new { e.ProgramId, e.CourseId });
+
+            entity.ToTable("program_courses");
+
+            entity.HasIndex(e => e.CourseId, "IX_program_courses_course_id");
+
+            entity.Property(e => e.ProgramId).HasColumnName("program_id");
+            entity.Property(e => e.CourseId).HasColumnName("course_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("(getdate())")
+                .HasColumnName("created_at");
+
+            entity.HasOne(d => d.Program).WithMany(p => p.ProgramCourses)
+                .HasForeignKey(d => d.ProgramId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_program_courses_programs_program_id");
+
+            entity.HasOne(d => d.Course).WithMany(p => p.ProgramCourses)
+                .HasForeignKey(d => d.CourseId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_program_courses_courses_course_id");
         });
 
         modelBuilder.Entity<ProgramGoalCourseGoal>(entity =>

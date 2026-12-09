@@ -291,6 +291,29 @@ namespace OBE.Migrations
                     b.ToTable("programs", (string)null);
                 });
 
+            modelBuilder.Entity("OBE.Models.ProgramCourse", b =>
+                {
+                    b.Property<int>("ProgramId")
+                        .HasColumnType("int")
+                        .HasColumnName("program_id");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("int")
+                        .HasColumnName("course_id");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("(getdate())");
+
+                    b.HasKey("ProgramId", "CourseId");
+
+                    b.HasIndex(new[] { "CourseId" }, "IX_program_courses_course_id");
+
+                    b.ToTable("program_courses", (string)null);
+                });
+
             modelBuilder.Entity("OBE.Models.ProgramGoal", b =>
                 {
                     b.Property<int>("Id")
@@ -482,7 +505,7 @@ namespace OBE.Migrations
                     b.HasOne("OBE.Models.Program", "Program")
                         .WithMany("Courses")
                         .HasForeignKey("ProgramId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("FK__courses__program__4F7CD00D");
 
                     b.Navigation("Program");
@@ -515,6 +538,27 @@ namespace OBE.Migrations
                     b.Navigation("Course");
 
                     b.Navigation("Instructor");
+                });
+
+            modelBuilder.Entity("OBE.Models.ProgramCourse", b =>
+                {
+                    b.HasOne("OBE.Models.Course", "Course")
+                        .WithMany("ProgramCourses")
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_program_courses_courses_course_id");
+
+                    b.HasOne("OBE.Models.Program", "Program")
+                        .WithMany("ProgramCourses")
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_program_courses_programs_program_id");
+
+                    b.Navigation("Course");
+
+                    b.Navigation("Program");
                 });
 
             modelBuilder.Entity("OBE.Models.ProgramGoal", b =>
@@ -566,6 +610,8 @@ namespace OBE.Migrations
                     b.Navigation("CourseGoals");
 
                     b.Navigation("CourseInstructors");
+
+                    b.Navigation("ProgramCourses");
                 });
 
             modelBuilder.Entity("OBE.Models.CourseGoal", b =>
@@ -576,6 +622,8 @@ namespace OBE.Migrations
             modelBuilder.Entity("OBE.Models.Program", b =>
                 {
                     b.Navigation("Courses");
+
+                    b.Navigation("ProgramCourses");
 
                     b.Navigation("ProgramGoals");
 

@@ -26,4 +26,7 @@ public partial class Course
     public virtual ICollection<CourseInstructor> CourseInstructors { get; set; } = new List<CourseInstructor>();
 
     public virtual Program? Program { get; set; }
+
+    // Phase 13.2: programs this course is explicitly linked to (program_courses).
+    public virtual ICollection<ProgramCourse> ProgramCourses { get; set; } = new List<ProgramCourse>();
 }
