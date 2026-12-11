@@ -1,6 +1,14 @@
-﻿@{
-    ViewData["Title"] = "Privacy Policy";
+@{
+    ViewData["Title"] = Html.T("Privacy", "الخصوصية");
+    ViewData["PageHeader"] = true;
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<div class="ui-card" style="max-width:48rem">
+    <div class="ui-card__body">
+        <div class="ui-empty">
+            @Html.Icon("shield", "xl")
+            <p class="ui-empty__title">@Html.T("No privacy statement has been published yet", "لم يُنشر بيان الخصوصية بعد")</p>
+            <p class="ui-empty__text">@Html.T("The university's privacy statement for this system will appear here once it is approved.", "سيظهر هنا بيان الخصوصية الخاص بالجامعة لهذا النظام بعد اعتماده.")</p>
+        </div>
+    </div>
+</div>

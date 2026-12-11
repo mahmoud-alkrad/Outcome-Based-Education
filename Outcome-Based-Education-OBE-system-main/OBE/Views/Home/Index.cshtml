@@ -1,8 +1,324 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+﻿@model OBE.UI.DashboardViewModel
+@{
+    ViewData["Title"] = Html.T("Dashboard", "لوحة المعلومات");
+    ViewData["Description"] = Html.T("Current state of programs, courses and learning outcomes, counted from the records in the system.",
+                                     "الوضع الحالي للبرامج والمقررات ومخرجات التعلم، محسوبًا من السجلات المسجلة في النظام.");
+    ViewData["PageHeader"] = true;
+    var ar = Html.IsArabicUi();
+    var m = Model;
+    string Name(string? en, string? arName) =>
+        ar ? (string.IsNullOrWhiteSpace(arName) ? en ?? "" : arName) : (string.IsNullOrWhiteSpace(en) ? arName ?? "" : en);
+    // A left-to-right mark keeps "12%" in this order inside Arabic text.
+    string Pct(int part, int whole) => (ar ? "\u200E" : "") + (whole == 0 ? "0" : Math.Round(100.0 * part / whole).ToString("0")) + "%";
+    // English singular/plural for counted phrases.
+    string En(int n, string one, string many) => n == 1 ? one : many;
+    double Share(int part, int whole) => whole == 0 ? 0 : 100.0 * part / whole;
+    var hasAnyData = m.ProgramsTotal + m.CoursesTotal + m.PlosTotal + m.ClosTotal + m.CollegeGoalsTotal > 0;
+
+    // Course classification parts, in the fixed categorical order of the validated palette.
+    var parts = new[]
+    {
+        (Key: 1, Label: Html.T("Program-specific", "خاص ببرنامج"), Hint: Html.T("linked to one program", "مرتبط ببرنامج واحد"), Value: m.CoursesProgramSpecific),
+        (Key: 2, Label: Html.T("Shared", "مشترك"), Hint: Html.T("linked to two or more programs", "مرتبط ببرنامجين أو أكثر"), Value: m.CoursesShared),
+        (Key: 3, Label: Html.T("Unassigned", "غير مُسند"), Hint: Html.T("not linked to any program", "غير مرتبط بأي برنامج"), Value: m.CoursesUnassigned)
+    };
+
+    string KindLabel(string kind) => kind switch
+    {
+        OBE.UI.DashboardQueries.KindProgram => Html.T("Program", "برنامج"),
+        OBE.UI.DashboardQueries.KindCourse => Html.T("Course", "مقرر"),
+        OBE.UI.DashboardQueries.KindClo => "CLO",
+        OBE.UI.DashboardQueries.KindPlo => "PLO",
+        _ => Html.T("College goal", "هدف كلية")
+    };
+    string KindIcon(string kind) => kind switch
+    {
+        OBE.UI.DashboardQueries.KindProgram => "graduation-cap",
+        OBE.UI.DashboardQueries.KindCourse => "book-open",
+        OBE.UI.DashboardQueries.KindClo => "list-checks",
+        OBE.UI.DashboardQueries.KindPlo => "target",
+        _ => "landmark"
+    };
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+@if (!hasAnyData)
+{
+    <div class="ui-card">
+        <div class="ui-empty">
+            @Html.Icon("layout-dashboard", "xl")
+            <p class="ui-empty__title">@Html.T("No records yet", "لا توجد سجلات بعد")</p>
+            <p class="ui-empty__text">@Html.T("The dashboard summarises programs, courses and outcomes once they have been added.", "تعرض لوحة المعلومات ملخص البرامج والمقررات والمخرجات بعد إضافتها.")</p>
+            <div class="ui-empty__actions">
+                <a class="ui-btn ui-btn--primary" asp-controller="Program" asp-action="GetProgram">@Html.T("Go to programs", "الانتقال إلى البرامج")</a>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+<div class="ui-page-stack">
+    <section aria-label="@Html.T("Key figures", "الأرقام الرئيسية")" class="ui-kpi-strip">
+        <a class="ui-kpi" asp-controller="Program" asp-action="GetProgram">
+            <div class="ui-kpi__label">@Html.T("Programs", "البرامج")</div>
+            <div class="ui-kpi__value">@m.ProgramsTotal</div>
+            <div class="ui-kpi__context">@Html.T($"{m.ProgramsActive} active", $"{m.ProgramsActive} نشط")</div>
+        </a>
+        <a class="ui-kpi" asp-controller="Course" asp-action="GetAllCourse">
+            <div class="ui-kpi__label">@Html.T("Courses", "المقررات")</div>
+            <div class="ui-kpi__value">@m.CoursesTotal</div>
+            <div class="ui-kpi__context">@Html.T($"{m.CoursesWithClos} with CLOs", $"{m.CoursesWithClos} لها مخرجات")</div>
+        </a>
+        <a class="ui-kpi" asp-controller="CourseGoal" asp-action="GetCourseGoals">
+            <div class="ui-kpi__label">@Html.T("Course outcomes (CLOs)", "مخرجات المقررات")</div>
+            <div class="ui-kpi__value">@m.ClosTotal</div>
+            <div class="ui-kpi__context">@Html.T($"CLO coverage {Pct(m.CoursesWithClos, m.CoursesTotal)} of courses", $"تغطية {Pct(m.CoursesWithClos, m.CoursesTotal)} من المقررات")</div>
+        </a>
+        <a class="ui-kpi" asp-controller="ProgramGoal" asp-action="GetProgramGoals">
+            <div class="ui-kpi__label">@Html.T("Program outcomes (PLOs)", "مخرجات البرامج")</div>
+            <div class="ui-kpi__value">@m.PlosTotal</div>
+            <div class="ui-kpi__context">@Html.T($"{m.PlosTotal - m.PlosWithoutCollegeGoal} linked to a college goal", $"{m.PlosTotal - m.PlosWithoutCollegeGoal} مرتبط بهدف كلية")</div>
+        </a>
+        <a class="ui-kpi" asp-controller="CollegeGoal" asp-action="GetAllCollage">
+            <div class="ui-kpi__label">@Html.T("College & dept goals", "أهداف الكلية والقسم")</div>
+            <div class="ui-kpi__value">@m.CollegeGoalsTotal</div>
+            <div class="ui-kpi__context">@Html.T($"{m.CollegeGoalPloLinks} PLO {En(m.CollegeGoalPloLinks, "link", "links")}", $"{m.CollegeGoalPloLinks} ارتباط بمخرجات البرامج")</div>
+        </a>
+        <a class="ui-kpi" asp-controller="OutcomeMap" asp-action="Index">
+            <div class="ui-kpi__label">@Html.T("CLO–PLO links", "روابط CLO–PLO")</div>
+            <div class="ui-kpi__value">@m.CloPloLinks</div>
+            <div class="ui-kpi__context">@Html.T("recorded mappings", "ربط مسجل")</div>
+        </a>
+    </section>
+
+    <div class="ui-grid-2">
+        <div class="ui-col-stack">
+            <section class="ui-card" aria-labelledby="programs-title">
+                <div class="ui-card__header">
+                    <div>
+                        <h2 class="ui-card__title" id="programs-title">@Html.T("Programs", "البرامج")</h2>
+                        <p class="ui-card__subtitle">@Html.T("Linked courses, CLO coverage and PLOs per program.", "المقررات المرتبطة وتغطية مخرجات المقررات ومخرجات البرنامج لكل برنامج.")</p>
+                    </div>
+                </div>
+                @if (m.Programs.Count == 0)
+                {
+                    <div class="ui-empty">
+                        @Html.Icon("graduation-cap", "xl")
+                        <p class="ui-empty__title">@Html.T("No programs yet", "لا توجد برامج بعد")</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="ui-table-wrap">
+                        <table class="ui-table ui-table--stack" id="programTable">
+                            <thead>
+                                <tr>
+                                    <th scope="col">@Html.T("Program", "البرنامج")</th>
+                                    <th scope="col" class="ui-table__num">@Html.T("Courses", "المقررات")</th>
+                                    <th scope="col">@Html.T("Courses with CLOs", "مقررات لها مخرجات")</th>
+                                    <th scope="col" class="ui-table__num">PLOs</th>
+                                    <th scope="col" class="ui-table__num">@Html.T("PLOs mapped to CLOs", "مخرجات مربوطة")</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var p in m.Programs)
+                                {
+                                    <tr>
+                                        <td data-label="@Html.T("Program", "البرنامج")">
+                                            <span class="ui-cell-primary">
+                                                <span class="ui-code">@p.Code</span>
+                                                <span dir="auto">@Name(p.NameEn, p.NameAr)</span>
+                                            </span>
+                                            @if (!p.IsActive)
+                                            {
+                                                <span class="ui-badge ui-badge--neutral">@Html.T("Inactive", "غير نشط")</span>
+                                            }
+                                        </td>
+                                        <td class="ui-table__num" data-label="@Html.T("Courses", "المقررات")">@p.Courses</td>
+                                        <td data-label="@Html.T("Courses with CLOs", "مقررات لها مخرجات")">
+                                            @if (p.Courses == 0)
+                                            {
+                                                <span class="ui-dash" aria-label="@Html.T("No linked courses", "لا توجد مقررات مرتبطة")">—</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="ui-coverage">
+                                                    <span class="ui-meter__track" aria-hidden="true"><span class="ui-meter__fill" style="inline-size:@Share(p.CoursesWithClos, p.Courses).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></span></span>
+                                                    <span dir="ltr"><strong>@p.CoursesWithClos</strong> / @p.Courses</span>
+                                                </span>
+                                            }
+                                        </td>
+                                        <td class="ui-table__num" data-label="PLOs">@p.Plos</td>
+                                        <td class="ui-table__num" data-label="@Html.T("PLOs mapped to CLOs", "مخرجات مربوطة")"><span dir="ltr">@(p.Plos == 0 ? "—" : $"{p.PlosLinkedToClos} / {p.Plos}")</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            <section class="ui-card" aria-labelledby="recent-title">
+                <div class="ui-card__header">
+                    <div>
+                        <h2 class="ui-card__title" id="recent-title">@Html.T("Recent changes", "آخر التغييرات")</h2>
+                        <p class="ui-card__subtitle">@Html.T("Most recently added or edited records.", "أحدث السجلات المضافة أو المعدلة.")</p>
+                    </div>
+                </div>
+                @if (m.RecentChanges.Count == 0)
+                {
+                    <div class="ui-empty"><p class="ui-empty__title">@Html.T("No dated changes recorded", "لا توجد تغييرات مؤرخة")</p></div>
+                }
+                else
+                {
+                    <ul class="ui-stack-list">
+                        @foreach (var c in m.RecentChanges)
+                        {
+                            <li>
+                                @Html.Icon(KindIcon(c.Kind))
+                                <div class="ui-stack-list__main">
+                                    <div class="ui-stack-list__title">
+                                        @KindLabel(c.Kind) <span class="ui-code">@c.Code</span>
+                                        <span class="ui-badge @(c.IsNew ? "ui-badge--brand" : "ui-badge--neutral")">@(c.IsNew ? Html.T("Added", "أضيف") : Html.T("Edited", "عُدّل"))</span>
+                                    </div>
+                                    <div class="ui-stack-list__text ui-truncate" dir="auto">@Name(c.NameEn, c.NameAr)</div>
+                                </div>
+                                <time class="ui-stack-list__meta" datetime="@c.When.ToString("yyyy-MM-ddTHH:mm:ssZ")" data-format-date>@c.When.ToString("yyyy-MM-dd")</time>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+
+        <div class="ui-col-stack">
+            <section class="ui-card" aria-labelledby="classification-title">
+                <div class="ui-card__header">
+                    <div>
+                        <h2 class="ui-card__title" id="classification-title">@Html.T("Courses by program links", "المقررات حسب الارتباط بالبرامج")</h2>
+                        <p class="ui-card__subtitle">@Html.T($"All {m.CoursesTotal} courses", $"جميع المقررات ({m.CoursesTotal})")</p>
+                    </div>
+                </div>
+                <div class="ui-card__body">
+                    @if (m.CoursesTotal == 0)
+                    {
+                        <p class="ui-text-muted">@Html.T("No courses yet.", "لا توجد مقررات بعد.")</p>
+                    }
+                    else
+                    {
+                        <div class="ui-chart">
+                            <div class="ui-segbar" role="img" aria-label="@string.Join("; ", parts.Select(x => $"{x.Label}: {x.Value} ({Pct(x.Value, m.CoursesTotal)})"))">
+                                @foreach (var part in parts.Where(x => x.Value > 0))
+                                {
+                                    var share = Share(part.Value, m.CoursesTotal);
+                                    <span class="ui-segbar__part ui-segbar__part--@part.Key" tabindex="0"
+                                          style="flex:@part.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) 1 0"
+                                          data-tip-title="@part.Value" data-tip-text="@part.Label · @Pct(part.Value, m.CoursesTotal)">
+                                        @if (share >= 14)
+                                        {
+                                            @Pct(part.Value, m.CoursesTotal)
+                                        }
+                                    </span>
+                                }
+                            </div>
+                            <ul class="ui-legend">
+                                @foreach (var part in parts)
+                                {
+                                    <li class="ui-legend__item">
+                                        <span class="ui-legend__swatch" style="background:var(--viz-cat-@part.Key)" aria-hidden="true"></span>
+                                        @part.Label <span class="ui-legend__value">@part.Value</span>
+                                    </li>
+                                }
+                            </ul>
+                            <div class="ui-visually-hidden"><table>
+                                <caption>@Html.T("Courses by program links", "المقررات حسب الارتباط بالبرامج")</caption>
+                                <thead><tr><th scope="col">@Html.T("Classification", "التصنيف")</th><th scope="col">@Html.T("Courses", "المقررات")</th><th scope="col">%</th></tr></thead>
+                                <tbody>
+                                    @foreach (var part in parts)
+                                    {
+                                        <tr><th scope="row">@part.Label (@part.Hint)</th><td>@part.Value</td><td>@Pct(part.Value, m.CoursesTotal)</td></tr>
+                                    }
+                                </tbody>
+                            </table></div>
+                            <p class="ui-chart__caption">@Html.T("Program-specific: linked to one program. Shared: linked to two or more. Unassigned: not linked to any program.", "خاص ببرنامج: مرتبط ببرنامج واحد. مشترك: مرتبط ببرنامجين أو أكثر. غير مُسند: غير مرتبط بأي برنامج.")</p>
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <section class="ui-card" aria-labelledby="attention-title">
+                <div class="ui-card__header">
+                    <div>
+                        <h2 class="ui-card__title" id="attention-title">@Html.T("Needs attention", "يحتاج إلى متابعة")</h2>
+                        <p class="ui-card__subtitle">@Html.T("Gaps in the outcome structure.", "فجوات في بنية المخرجات.")</p>
+                    </div>
+                </div>
+                @{
+                    var items = new List<(string Icon, string Title, string Text, string Controller, string Action)>();
+                    if (m.CoursesWithoutClos > 0)
+                        items.Add(("list-checks", Html.T($"{m.CoursesWithoutClos} {En(m.CoursesWithoutClos, "course has", "courses have")} no CLOs", $"{m.CoursesWithoutClos} مقرر بلا مخرجات تعلم"), Html.T("Add course learning outcomes.", "أضف مخرجات تعلم المقرر."), "CourseGoal", "GetCourseGoals"));
+                    if (m.CoursesUnassigned > 0)
+                        items.Add(("book-open", Html.T($"{m.CoursesUnassigned} {En(m.CoursesUnassigned, "course is", "courses are")} not linked to a program", $"{m.CoursesUnassigned} مقرر غير مرتبط ببرنامج"), Html.T("Link them to one or more programs.", "اربطها ببرنامج أو أكثر."), "Course", "GetAllCourse"));
+                    if (m.ProgramsWithoutPlos > 0)
+                        items.Add(("target", Html.T($"{m.ProgramsWithoutPlos} {En(m.ProgramsWithoutPlos, "program has", "programs have")} no PLOs", $"{m.ProgramsWithoutPlos} برنامج بلا مخرجات"), Html.T("Define program learning outcomes.", "عرّف مخرجات تعلم البرنامج."), "ProgramGoal", "GetProgramGoals"));
+                    if (m.PlosWithoutCollegeGoal > 0)
+                        items.Add(("landmark", Html.T($"{m.PlosWithoutCollegeGoal} {En(m.PlosWithoutCollegeGoal, "PLO is", "PLOs are")} not linked to a college goal", $"{m.PlosWithoutCollegeGoal} من مخرجات البرامج غير مرتبط بهدف كلية"), Html.T("Link them from College & dept goals.", "اربطها من صفحة أهداف الكلية والقسم."), "CollegeGoal", "GetAllCollage"));
+                }
+                @if (items.Count == 0)
+                {
+                    <div class="ui-empty">
+                        @Html.Icon("circle-check", "xl")
+                        <p class="ui-empty__title">@Html.T("No gaps found", "لا توجد فجوات")</p>
+                    </div>
+                }
+                else
+                {
+                    <ul class="ui-stack-list">
+                        @foreach (var item in items)
+                        {
+                            <li>
+                                @Html.Icon(item.Icon)
+                                <div class="ui-stack-list__main">
+                                    <a class="ui-stack-list__title" asp-controller="@item.Controller" asp-action="@item.Action">@item.Title</a>
+                                    <div class="ui-stack-list__text">@item.Text</div>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+    </div>
 </div>
+<div class="ui-tooltip" id="chartTooltip" role="tooltip" hidden></div>
+}
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Dates in the interface language.
+            document.querySelectorAll('time[data-format-date]').forEach(t => {
+                const text = OBE.ui.formatDate(t.getAttribute('datetime'));
+                if (text) t.textContent = text;
+            });
+
+            // Chart tooltip on hover and keyboard focus (the same values are in the legend and the hidden table).
+            const tip = document.getElementById('chartTooltip');
+            if (!tip) return;
+            function show(target, x, y) {
+                const strong = document.createElement('strong');
+                strong.textContent = target.dataset.tipTitle;
+                tip.replaceChildren(strong, document.createTextNode(target.dataset.tipText));
+                tip.hidden = false;
+                const r = tip.getBoundingClientRect();
+                tip.style.left = Math.min(window.innerWidth - r.width - 8, Math.max(8, x - r.width / 2)) + 'px';
+                tip.style.top = Math.max(8, y - r.height - 10) + 'px';
+            }
+            document.querySelectorAll('[data-tip-title]').forEach(part => {
+                part.addEventListener('pointermove', e => show(part, e.clientX, e.clientY));
+                part.addEventListener('pointerleave', () => { tip.hidden = true; });
+                part.addEventListener('focus', () => { const b = part.getBoundingClientRect(); show(part, b.left + b.width / 2, b.top); });
+                part.addEventListener('blur', () => { tip.hidden = true; });
+            });
+        });
+    </script>
+}

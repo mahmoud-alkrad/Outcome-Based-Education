@@ -1,381 +1,84 @@
-﻿@{
-    Layout = null;
+@{
+    Layout = "_LoginLayout";
+    ViewData["Title"] = Html.T("Sign in", "تسجيل الدخول");
     // NEW-09: after a failed login the email field came back empty. Model binding records the submitted value in
     // ModelState (AttemptedValue); re-render it from there, as Register does (NEW-08). On a GET ModelState is empty,
     // the value is null and Razor omits the value attribute. The password is deliberately never read or echoed.
     var attemptedEmail = ViewData.ModelState.TryGetValue("email", out var emailEntry) ? emailEntry?.AttemptedValue : null;
 }
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - System Access</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --primary: #1a1a2e;
-            --accent: #e94560;
-            --background: #f8f7f4;
-            --surface: #ffffff;
-            --text-primary: #16213e;
-            --text-secondary: #6b7280;
-            --border: #e5e7eb;
-            --input-focus: #0f3460;
+<div class="auth-card">
+    <h1 class="auth-card__title">@Html.T("Sign in", "تسجيل الدخول")</h1>
+    <p class="auth-card__subtitle">@Html.T("Use your university email and password.", "استخدم بريدك الجامعي وكلمة المرور.")</p>
+
+    <form action="/User/Login" method="POST" class="auth-card__form" id="loginForm" novalidate>
+        @Html.AntiForgeryToken()
+        @* NEW-11: carries the local return URL (validated by UserController.Login) through the POST. *@
+        @if (ViewData[OBE.Controllers.UserController.ReturnUrlViewDataKey] is string returnUrl)
+        {
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+        }
+        @Html.ValidationSummary(false, "", new { role = "alert" })
+        @* NEW-07: shown once after a successful registration (UserController.Register redirects here). *@
+        @if (TempData[OBE.Controllers.UserController.RegisteredTempDataKey] is true)
+        {
+            <div class="ui-alert ui-alert--success" role="status">
+                @Html.Icon("circle-check", "md")
+                <div class="ui-alert__body">@Html.T("Registration successful. Please sign in.", "تم التسجيل بنجاح. يرجى تسجيل الدخول.")</div>
+            </div>
         }
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: 'DM Sans', sans-serif;
-            background: var(--background);
-            color: var(--text-primary);
-            line-height: 1.6;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 2rem;
-            position: relative;
-            overflow-x: hidden;
-        }
-
-            body::before {
-                content: '';
-                position: fixed;
-                top: -50%;
-                right: -30%;
-                width: 80%;
-                height: 100%;
-                background: radial-gradient(circle, rgba(233, 69, 96, 0.08) 0%, transparent 70%);
-                pointer-events: none;
-                animation: float 20s ease-in-out infinite;
-            }
-
-        @@keyframes float {
-            0%, 100% {
-                transform: translate(0, 0) rotate(0deg);
-            }
-
-            50% {
-                transform: translate(-20px, 20px) rotate(5deg);
-            }
-        }
-
-        .container {
-            max-width: 500px; /* Slightly narrower for Login */
-            width: 100%;
-            background: var(--surface);
-            border-radius: 2px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.08);
-            overflow: hidden;
-            animation: slideUp 0.6s ease-out;
-            position: relative;
-        }
-
-        @@keyframes slideUp {
-            from {
-                opacity: 0;
-                transform: translateY(30px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .header {
-            background: linear-gradient(135deg, var(--primary) 0%, #0f3460 100%);
-            padding: 3.5rem 3rem 3rem;
-            position: relative;
-            overflow: hidden;
-            text-align: center; /* Centered header for Login */
-        }
-
-            .header::after {
-                content: '';
-                position: absolute;
-                top: 0;
-                right: 0;
-                width: 300px;
-                height: 300px;
-                background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
-                animation: pulse 4s ease-in-out infinite;
-            }
-
-        @@keyframes pulse {
-            0%, 100% {
-                transform: scale(1);
-                opacity: 0.3;
-            }
-
-            50% {
-                transform: scale(1.1);
-                opacity: 0.5;
-            }
-        }
-
-        .header h1 {
-            font-family: 'Playfair Display', serif;
-            font-size: 2.5rem;
-            font-weight: 700;
-            color: white;
-            margin-bottom: 0.5rem;
-            letter-spacing: -0.5px;
-            position: relative;
-            z-index: 1;
-        }
-
-        .header p {
-            color: rgba(255, 255, 255, 0.85);
-            font-size: 1rem;
-            font-weight: 400;
-            position: relative;
-            z-index: 1;
-        }
-
-        .form-wrapper {
-            padding: 3rem;
-        }
-
-        .form-group {
-            margin-bottom: 1.75rem;
-            animation: fadeIn 0.5s ease-out backwards;
-        }
-
-            .form-group:nth-child(1) {
-                animation-delay: 0.1s;
-            }
-
-            .form-group:nth-child(2) {
-                animation-delay: 0.15s;
-            }
-
-        @@keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(10px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        label {
-            display: block;
-            margin-bottom: 0.5rem;
-            font-weight: 600;
-            font-size: 0.875rem;
-            color: var(--text-primary);
-            letter-spacing: 0.3px;
-            text-transform: uppercase;
-        }
-
-        input[type="text"],
-        input[type="email"],
-        input[type="password"] {
-            width: 100%;
-            padding: 0.875rem 1rem;
-            font-size: 1rem;
-            font-family: 'DM Sans', sans-serif;
-            border: 2px solid var(--border);
-            border-radius: 2px;
-            background: var(--surface);
-            color: var(--text-primary);
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            outline: none;
-        }
-
-        input::placeholder {
-            color: var(--text-secondary);
-            opacity: 0.6;
-        }
-
-        input:focus {
-            border-color: var(--input-focus);
-            box-shadow: 0 0 0 3px rgba(15, 52, 96, 0.1);
-            transform: translateY(-1px);
-        }
-
-        input:hover:not(:focus) {
-            border-color: #cbd5e1;
-        }
-
-        .submit-wrapper {
-            margin-top: 1.5rem;
-        }
-
-        button[type="submit"] {
-            width: 100%;
-            padding: 1rem 2rem;
-            font-size: 1rem;
-            font-weight: 600;
-            font-family: 'DM Sans', sans-serif;
-            color: white;
-            background: linear-gradient(135deg, var(--accent) 0%, #c41e3a 100%);
-            border: none;
-            border-radius: 2px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            box-shadow: 0 4px 12px rgba(233, 69, 96, 0.3);
-            position: relative;
-            overflow: hidden;
-        }
-
-            button[type="submit"]::before {
-                content: '';
-                position: absolute;
-                top: 0;
-                left: -100%;
-                width: 100%;
-                height: 100%;
-                background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-                transition: left 0.5s ease;
-            }
-
-            button[type="submit"]:hover::before {
-                left: 100%;
-            }
-
-            button[type="submit"]:hover {
-                transform: translateY(-2px);
-                box-shadow: 0 8px 20px rgba(233, 69, 96, 0.4);
-            }
-
-            button[type="submit"]:active {
-                transform: translateY(0);
-            }
-
-        /* Server-side validation summary */
-        .validation-summary-valid { display: none; }
-        .validation-summary-errors { color: var(--accent); font-size: 0.85rem; margin-bottom: 1rem; }
-            .validation-summary-errors ul { list-style: none; margin: 0; padding: 0; }
-        /* NEW-07: one-time notice after a successful registration */
-        .register-success { color: #15803d; font-size: 0.85rem; margin-bottom: 1rem; }
-
-        .validation-error {
-            color: var(--accent);
-            font-size: 0.75rem;
-            margin-top: 0.4rem;
-            display: none;
-        }
-
-        input.error {
-            border-color: var(--accent);
-        }
-
-            input.error + .validation-error {
-                display: block;
-            }
-
-        /* Login specific footer link */
-        .auth-footer {
-            margin-top: 2rem;
-            text-align: center;
-            font-size: 0.9rem;
-            color: var(--text-secondary);
-            border-top: 1px solid var(--border);
-            padding-top: 1.5rem;
-        }
-
-            .auth-footer a {
-                color: var(--primary);
-                text-decoration: none;
-                font-weight: 600;
-                transition: color 0.3s ease;
-            }
-
-                .auth-footer a:hover {
-                    color: var(--accent);
-                    text-decoration: underline;
-                }
-
-        @@media (max-width: 640px) {
-            body {
-                padding: 1rem;
-            }
-
-            .header {
-                padding: 2.5rem 1.5rem 2rem;
-            }
-
-                .header h1 {
-                    font-size: 2rem;
-                }
-
-            .form-wrapper {
-                padding: 2rem 1.5rem;
-            }
-        }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="header">
-            <h1>Welcome Back</h1>
-            <p>Please login to access your dashboard</p>
+        <div class="ui-field">
+            <label class="ui-label" for="email">@Html.T("Email address", "البريد الإلكتروني")</label>
+            <input class="ui-input"
+                   type="email"
+                   id="email"
+                   name="email"
+                   dir="ltr"
+                   placeholder="name@@university.edu"
+                   required
+                   autocomplete="email"
+                   aria-describedby="email-error"
+                   value="@attemptedEmail">
+            <p class="ui-error" id="email-error" hidden>@Html.Icon("triangle-alert")<span>@Html.T("Enter a valid email address.", "أدخل بريدًا إلكترونيًا صحيحًا.")</span></p>
         </div>
 
-        <form action="/User/Login" method="POST" class="form-wrapper" id="loginForm">
-            @Html.AntiForgeryToken()
-            @* NEW-11: carries the local return URL (validated by UserController.Login) through the POST. *@
-            @if (ViewData[OBE.Controllers.UserController.ReturnUrlViewDataKey] is string returnUrl)
-            {
-                <input type="hidden" name="returnUrl" value="@returnUrl" />
-            }
-            @Html.ValidationSummary(false, "", new { role = "alert" })
-            @* NEW-07: shown once after a successful registration (UserController.Register redirects here). *@
-            @if (TempData[OBE.Controllers.UserController.RegisteredTempDataKey] is true)
-            {
-                <div class="register-success" role="status">Registration successful. Please log in.</div>
-            }
-            <div class="form-group">
-                <label for="email">Email Address</label>
-                <input type="email"
-                       id="email"
-                       name="email"
-                       placeholder="your.email@example.com"
-                       required
-                       autocomplete="email"
-                       value="@attemptedEmail">
-                <div class="validation-error">Please enter a valid email address</div>
-            </div>
-
-            <div class="form-group">
-                <label for="password">Password</label>
-                <input type="password"
+        <div class="ui-field">
+            <label class="ui-label" for="password">@Html.T("Password", "كلمة المرور")</label>
+            <div class="auth-password">
+                <input class="ui-input"
+                       type="password"
                        id="password"
                        name="password"
-                       placeholder="Enter your password"
+                       dir="ltr"
                        required
-                       autocomplete="current-password">
-                <div class="validation-error">Password is required</div>
+                       autocomplete="current-password"
+                       aria-describedby="password-error password-caps">
+                <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost ui-btn--sm auth-password__toggle"
+                        data-password-toggle="password" aria-pressed="false"
+                        aria-label="@Html.T("Show password", "إظهار كلمة المرور")"
+                        data-label-show="@Html.T("Show password", "إظهار كلمة المرور")"
+                        data-label-hide="@Html.T("Hide password", "إخفاء كلمة المرور")">
+                    @Html.Icon("eye")
+                </button>
             </div>
+            <p class="ui-hint auth-capslock" id="password-caps" hidden>@Html.T("Caps Lock is on.", "زر الأحرف الكبيرة مفعّل.")</p>
+            <p class="ui-error" id="password-error" hidden>@Html.Icon("triangle-alert")<span>@Html.T("Password is required.", "كلمة المرور مطلوبة.")</span></p>
+        </div>
 
-            <div class="submit-wrapper">
-                <button type="submit">Log In</button>
-            </div>
+        <button type="submit" class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block">@Html.T("Sign in", "تسجيل الدخول")</button>
+    </form>
 
-            <div class="auth-footer">
-                Don't have an account?
-                <a href="/User/Register">Register Here</a>
-            </div>
-        </form>
+    <div class="auth-card__footer">
+        @Html.T("Don't have an account?", "ليس لديك حساب؟")
+        <a href="/User/Register">@Html.T("Register", "إنشاء حساب")</a>
     </div>
+</div>
 
+@section Scripts {
+    <partial name="_AuthFormScript" />
     <script>
+        // Client-side checks (unchanged rules): required fields, and a valid email format. The server validates again.
         const form = document.getElementById('loginForm');
         const inputs = form.querySelectorAll('input[required]');
 
@@ -392,21 +95,23 @@
                 if (!validateInput(input)) isValid = false;
             });
 
-            if (!isValid) e.preventDefault();
+            if (!isValid) {
+                e.preventDefault();
+                form.querySelector('.error')?.focus();
+            }
         });
 
         function validateInput(input) {
             const value = input.value.trim();
             let isValid = true;
-            input.classList.remove('error');
 
             if (!value) {
                 isValid = false;
-            } else if (input.type === 'email' && !isValidEmail(value)) {
+            } else if (input.name === 'email' && !isValidEmail(value)) {
                 isValid = false;
             }
 
-            if (!isValid) input.classList.add('error');
+            setFieldError(input, !isValid);
             return isValid;
         }
 
@@ -414,5 +119,4 @@
             return /^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(email);
         }
     </script>
-</body>
-</html>
+}

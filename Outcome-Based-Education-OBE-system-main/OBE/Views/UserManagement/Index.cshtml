@@ -1,0 +1,172 @@
+@model OBE.UI.UserManagementViewModel
+@{
+    ViewData["Title"] = Html.T("Users & roles", "المستخدمون والأدوار");
+    ViewData["Section"] = Html.T("Administration", "الإدارة");
+    ViewData["Description"] = Html.T("Registered accounts and their roles. Only administrators can see this page.", "الحسابات المسجلة وأدوارها. هذه الصفحة متاحة لمسؤولي النظام فقط.");
+    ViewData["PageHeader"] = true;
+}
+
+<section class="ui-card ui-datagrid ui-datagrid--auto" aria-label="@Html.T("Users list", "قائمة المستخدمين")">
+    <div class="ui-datagrid__toolbar" role="search" aria-label="@Html.T("Find users", "البحث عن المستخدمين")">
+        <div class="ui-datagrid__field ui-datagrid__field--search">
+            <label class="ui-datagrid__label" for="searchInput">@Html.T("Search", "بحث")</label>
+            <div class="ui-input-group">
+                @Html.Icon("search")
+                <input class="ui-input" type="search" id="searchInput" placeholder="@Html.T("Name or email", "الاسم أو البريد الإلكتروني")" autocomplete="off">
+            </div>
+        </div>
+        <div class="ui-datagrid__field">
+            <label class="ui-datagrid__label" for="roleFilter">@Html.T("Role", "الدور")</label>
+            <select class="ui-select" id="roleFilter">
+                <option value="">@Html.T("All roles", "جميع الأدوار")</option>
+                <option value="@AppRoles.Admin">@Html.T("Administrator", "مسؤول النظام")</option>
+                <option value="@AppRoles.Instructor">@Html.T("Instructor", "عضو هيئة تدريس")</option>
+            </select>
+        </div>
+        <div class="ui-datagrid__field ui-datagrid__field--sort">
+            <label class="ui-datagrid__label" for="sortSelect">@Html.T("Sort by", "الترتيب حسب")</label>
+            <select class="ui-select" id="sortSelect">
+                <option value="name:ascending">@Html.T("Name (A–Z)", "الاسم (أ–ي)")</option>
+                <option value="name:descending">@Html.T("Name (Z–A)", "الاسم (ي–أ)")</option>
+                <option value="email:ascending">@Html.T("Email (A–Z)", "البريد (تصاعدي)")</option>
+                <option value="role:ascending">@Html.T("Role", "الدور")</option>
+                <option value="created:descending">@Html.T("Newest first", "الأحدث أولًا")</option>
+            </select>
+        </div>
+        <div class="ui-datagrid__summary">
+            <span id="userCount" aria-live="polite"></span>
+            <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" id="clearFiltersBtn" hidden>
+                @Html.Icon("x")<span>@Html.T("Clear filters", "مسح عوامل التصفية")</span>
+            </button>
+        </div>
+    </div>
+    <div class="ui-table-wrap">
+        <table class="ui-table ui-datagrid__table" id="usersTable">
+            <caption class="ui-visually-hidden">@Html.T("Users", "المستخدمون")</caption>
+            <thead>
+                <tr>
+                    <th scope="col" data-cell="title" data-sort-key="name">@Html.T("Name", "الاسم")</th>
+                    <th scope="col" data-cell="meta" data-sort-key="email">@Html.T("Email", "البريد الإلكتروني")</th>
+                    <th scope="col" data-cell="meta" data-col="status">@Html.T("Program", "البرنامج")</th>
+                    <th scope="col" data-cell="meta" data-col="status" data-sort-key="role">@Html.T("Role", "الدور")</th>
+                    <th scope="col" data-cell="meta" data-col="date" data-sort-key="created">@Html.T("Registered", "تاريخ التسجيل")</th>
+                    <th scope="col" class="ui-table__actions"><span class="ui-visually-hidden">@Html.T("Actions", "الإجراءات")</span></th>
+                </tr>
+            </thead>
+            <tbody id="usersTableBody"></tbody>
+        </table>
+    </div>
+    <div class="ui-pagination" id="userPagination" hidden></div>
+</section>
+
+<dialog class="ui-dialog ui-dialog--sm" id="roleModal" aria-labelledby="roleTitle">
+    <form id="roleForm" novalidate>
+        <div class="ui-dialog__header">
+            <div>
+                <h2 class="ui-dialog__title" id="roleTitle">@Html.T("Change role", "تغيير الدور")</h2>
+                <p class="ui-dialog__note" id="roleUser" dir="auto"></p>
+            </div>
+            <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-ui-dialog-close aria-label="@Html.T("Close", "إغلاق")">@Html.Icon("x")</button>
+        </div>
+        <div class="ui-dialog__body">
+            <div class="ui-alert ui-alert--danger" data-form-alert role="alert" hidden>
+                @Html.Icon("circle-x", "md")
+                <div class="ui-alert__body"></div>
+            </div>
+            <fieldset class="ui-field" style="border:0;padding:0;margin:0">
+                <legend class="ui-label">@Html.T("Role", "الدور")</legend>
+                <label class="ui-check"><input type="radio" name="role" value="@AppRoles.Admin"> @Html.T("Administrator — full management of programs, courses and outcomes", "مسؤول النظام — إدارة كاملة للبرامج والمقررات والمخرجات")</label>
+                <label class="ui-check"><input type="radio" name="role" value="@AppRoles.Instructor"> @Html.T("Instructor — view data and manage course outcomes (CLOs)", "عضو هيئة تدريس — عرض البيانات وإدارة مخرجات المقررات")</label>
+            </fieldset>
+            <p class="ui-hint">@Html.T("If the user is signed in, they are signed out on their next request and must sign in again with the new role.", "إذا كان المستخدم مسجلًا الدخول فسيُسجَّل خروجه عند طلبه التالي وعليه تسجيل الدخول مجددًا بالدور الجديد.")</p>
+        </div>
+        <div class="ui-dialog__footer">
+            <button type="button" class="ui-btn ui-btn--secondary" data-ui-dialog-close>@Html.T("Cancel", "إلغاء")</button>
+            <button type="submit" class="ui-btn ui-btn--primary" id="saveRoleBtn">@Html.T("Save role", "حفظ الدور")</button>
+        </div>
+    </form>
+</dialog>
+
+@section Scripts {
+<script>
+    const users = @Html.Raw(Json.Serialize(Model.Users.Select(u => new { id = u.Id, nameEn = u.NameEn, nameAr = u.NameAr, email = u.Email, role = u.Role, isActive = u.IsActive, programCode = u.ProgramCode, createdAt = u.CreatedAt })));
+    const currentUserId = @Model.CurrentUserId;
+    const ROLE = { Admin: ['Administrator', 'مسؤول النظام', 'accent'], Instructor: ['Instructor', 'عضو هيئة تدريس', 'neutral'] };
+    let roleUserId = null;
+    let table;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        table = OBE.ui.createDataTable({
+            table: document.getElementById('usersTable'),
+            tbody: document.getElementById('usersTableBody'),
+            pagination: document.getElementById('userPagination'),
+            count: document.getElementById('userCount'),
+            search: document.getElementById('searchInput'),
+            sortSelect: document.getElementById('sortSelect'),
+            clearButton: document.getElementById('clearFiltersBtn'),
+            searchText: u => [u.nameEn, u.nameAr, u.email].join(' '),
+            filters: [{ el: document.getElementById('roleFilter'), test: (u, v) => u.role === v }],
+            sorters: { name: u => localName(u.nameEn, u.nameAr), email: u => u.email, role: u => u.role, created: u => u.createdAt || '' },
+            defaultSort: { key: 'name', dir: 'ascending' },
+            countText: (shown, total) => shown === total ? uiText(`${total} ${enPlural(total, 'user', 'users')}`, `${total} مستخدم`) : uiText(`${shown} of ${total} ${enPlural(total, 'user', 'users')}`, `${shown} من ${total} مستخدم`),
+            renderRow,
+            empty: () => OBE.ui.emptyState({ icon: 'users', title: uiText('No users', 'لا يوجد مستخدمون') }),
+            noResults: () => OBE.ui.emptyState({ icon: 'search', title: uiText('No matching users', 'لا يوجد مستخدمون مطابقون'), action: { label: uiText('Clear filters', 'مسح عوامل التصفية'), onClick: () => table.resetFilters() } })
+        });
+        table.setItems(users);
+        document.getElementById('roleForm').addEventListener('submit', (e) => { e.preventDefault(); saveRole(); });
+    });
+
+    function renderRow(user) {
+        const tr = document.createElement('tr');
+        const nameTd = nameCell(user.nameEn, user.nameAr);
+        if (user.id === currentUserId) nameTd.querySelector('.ui-cell-primary').append(' ', badge(uiText('You', 'أنت'), 'neutral'));
+        const emailTd = textCell(user.email);
+        emailTd.dir = 'ltr';
+        const r = ROLE[user.role] || ROLE.Instructor;
+        const roleTd = document.createElement('td');
+        roleTd.appendChild(statusLabel(uiText(r[0], r[1]), r[2]));
+        if (!user.isActive) roleTd.append(' ', statusLabel(uiText('Inactive', 'غير نشط'), 'warning'));
+        const programTd = document.createElement('td');
+        programTd.appendChild(user.programCode ? Object.assign(document.createElement('span'), { className: 'ui-tag', textContent: user.programCode }) : textCell('').firstChild);
+        tr.append(nameTd, emailTd, programTd, roleTd, textCell(OBE.ui.formatDate(user.createdAt)));
+        if (user.id === currentUserId) {
+            // The server refuses a change to your own role; no action is offered.
+            const td = textCell('', 'ui-table__actions');
+            td.firstChild.title = uiText('You cannot change your own role.', 'لا يمكنك تغيير دورك.');
+            tr.append(td);
+        } else {
+            tr.append(rowActions([{ icon: 'shield', text: uiText('Change role', 'تغيير الدور'), label: uiText('Change role for ', 'تغيير دور ') + localName(user.nameEn, user.nameAr), onClick: () => openRole(user.id) }]));
+        }
+        return tr;
+    }
+
+    function openRole(id) {
+        const user = users.find(u => u.id === id);
+        if (!user) return;
+        roleUserId = id;
+        const modal = document.getElementById('roleModal');
+        OBE.form.clear(modal);
+        document.getElementById('roleUser').textContent = `${localName(user.nameEn, user.nameAr)} · ${user.email ?? ''}`;
+        modal.querySelectorAll('input[name="role"]').forEach(i => { i.checked = i.value === user.role; });
+        OBE.ui.openDialog(modal, { initialFocus: 'input[name="role"]:checked' });
+    }
+
+    // POST /User/SetRole (userId, role): the existing AdminOnly endpoint.
+    async function saveRole() {
+        const modal = document.getElementById('roleModal');
+        const role = modal.querySelector('input[name="role"]:checked')?.value;
+        const user = users.find(u => u.id === roleUserId);
+        if (!role || !user) return;
+        if (role === user.role) { OBE.ui.closeDialog(modal); return; }
+        const formData = new FormData();
+        formData.append('userId', roleUserId);
+        formData.append('role', role);
+        await saveRecord({
+            url: '/User/SetRole', formData, dialog: modal,
+            button: document.getElementById('saveRoleBtn'),
+            successTitle: uiText('Role updated', 'تم تحديث الدور')
+        });
+    }
+</script>
+}

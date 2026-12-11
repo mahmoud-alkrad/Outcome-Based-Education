@@ -1,0 +1,180 @@
+/* =====================================================================
+   OBE design system — base
+   Reset, document typography, focus, icons and accessibility utilities.
+   Uses logical properties only, so every rule works in RTL and LTR.
+   ===================================================================== */
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--leading-base);
+    font-weight: var(--weight-regular);
+    color: var(--color-text);
+    background-color: var(--color-canvas);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd {
+    margin: 0;
+}
+
+h1, h2, h3, h4 {
+    font-weight: var(--weight-semibold);
+    color: var(--color-text-strong);
+}
+
+/* Arabic joins letters: letter-spacing breaks the joins, so it is never applied to Arabic text. */
+:lang(ar) {
+    letter-spacing: 0 !important;
+}
+
+a {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+}
+
+a:hover {
+    color: var(--color-accent-hover);
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+    color: inherit;
+}
+
+img,
+svg {
+    vertical-align: middle;
+}
+
+code,
+kbd,
+samp {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+}
+
+::selection {
+    background: var(--color-focus-halo);
+    color: var(--color-text);
+}
+
+/* ---------- Focus: one visible ring for every interactive element ---------- */
+:focus {
+    outline: none;
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+/* ---------- Icons (Lucide sprite, see Views/Shared/_IconSprite.cshtml) ---------- */
+.ui-icon-sprite {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+.ui-icon {
+    display: inline-block;
+    flex: none;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--icon-stroke);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vertical-align: middle;
+}
+
+.ui-icon--md { width: var(--icon-md); height: var(--icon-md); }
+.ui-icon--lg { width: var(--icon-lg); height: var(--icon-lg); }
+.ui-icon--xl { width: var(--icon-xl); height: var(--icon-xl); stroke-width: 1.5; }
+
+/* Directional icons (chevrons, arrows, sign-out) mirror in RTL. Other icons never mirror. */
+[dir="rtl"] .ui-icon--dir {
+    transform: scaleX(-1);
+}
+
+/* ---------- Accessibility utilities ---------- */
+.ui-visually-hidden {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+.ui-skip-link {
+    position: absolute;
+    inset-inline-start: var(--space-4);
+    inset-block-start: var(--space-2);
+    z-index: var(--z-toast);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    color: var(--color-text);
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-popover);
+    font-weight: var(--weight-medium);
+    text-decoration: none;
+    transform: translateY(-200%);
+}
+
+.ui-skip-link:focus {
+    transform: none;
+}
+
+/* ---------- Text utilities ---------- */
+.ui-text-muted { color: var(--color-text-muted); }
+.ui-text-secondary { color: var(--color-text-secondary); }
+.ui-text-sm { font-size: var(--text-sm); line-height: var(--leading-sm); }
+.ui-text-xs { font-size: var(--text-xs); line-height: var(--leading-xs); }
+.ui-num { font-variant-numeric: tabular-nums; }
+.ui-mono { font-family: var(--font-mono); }
+
+/* Content in a fixed script, independent of the interface direction. */
+.ui-ltr { direction: ltr; unicode-bidi: isolate; }
+.ui-rtl { direction: rtl; unicode-bidi: isolate; }
+.ui-ar { font-family: var(--font-arabic), var(--font-latin), Tahoma, sans-serif; }
+
+/* ---------- Motion preferences ---------- */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* The hidden attribute always wins over component display rules. */
+[hidden] { display: none !important; }

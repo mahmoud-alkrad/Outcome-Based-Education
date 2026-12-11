@@ -1,40 +1,53 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+@{
+    // Authentication shell (Login, Register). Presentation only: the views keep their own forms, fields,
+    // antiforgery tokens and scripts; this layout supplies the page frame, styles and the language switch.
+    var isArabic = Html.IsArabicUi();
+    var productName = Html.T("OBE System", "نظام OBE");
+}
+<!DOCTYPE html>
+<html lang="@Html.UiLang()" dir="@Html.UiDir()">
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Welcome</title>
-
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" />
-
-    <style>
-        body {
-            background-color: #f0f2f5;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            height: 100vh; /* جعل الصفحة تملأ الشاشة طولياً */
-            margin: 0;
-        }
-
-        .login-container {
-            width: 100%;
-            max-width: 450px;
-            background: white;
-            padding: 40px;
-            border-radius: 10px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-        }
-    </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@ViewData["Title"] · @productName</title>
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/base.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/components.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true">
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/obe-ui.js" asp-append-version="true" defer></script>
 </head>
-<body>
-    <div class="login-container">
-        @RenderBody()
-    </div>
+<body class="auth-body">
+    <partial name="_IconSprite" />
+    <div class="auth">
+        <aside class="auth-brand">
+            <div class="auth-brand__top">
+                <span class="app-brand__mark" aria-hidden="true">OBE</span>
+                <span>
+                    <span class="auth-brand__name" style="display:block">@productName</span>
+                    <span class="auth-brand__sub">@Html.T("Outcome-Based Education", "التعليم القائم على المخرجات")</span>
+                </span>
+            </div>
+            <div class="auth-brand__statement">
+                <p class="auth-brand__title">@Html.T("Programs, courses and learning outcomes in one place.", "البرامج والمقررات ومخرجات التعلم في مكان واحد.")</p>
+                <p class="auth-brand__text">@Html.T("Maintain program and course learning outcomes and how they relate to college and department goals.", "إدارة مخرجات تعلم البرامج والمقررات وعلاقتها بأهداف الكلية والقسم.")</p>
+            </div>
+            <p class="auth-brand__foot">@Html.T("For authorized university staff.", "للمخولين من منسوبي الجامعة.")</p>
+        </aside>
 
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+        <main class="auth-main">
+            <div class="auth-main__bar">
+                <div class="ui-segmented" role="group" aria-label="@Html.T("Interface language", "لغة الواجهة")">
+                    <button type="button" data-ui-lang="en" lang="en" aria-pressed="@(isArabic ? "false" : "true")">English</button>
+                    <button type="button" data-ui-lang="ar" lang="ar" aria-pressed="@(isArabic ? "true" : "false")">العربية</button>
+                </div>
+            </div>
+            <div class="auth-main__center">
+                @RenderBody()
+            </div>
+        </main>
+    </div>
+    <div class="ui-toast-region" id="ui-toast-region" aria-label="@Html.T("Notifications", "الإشعارات")"></div>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

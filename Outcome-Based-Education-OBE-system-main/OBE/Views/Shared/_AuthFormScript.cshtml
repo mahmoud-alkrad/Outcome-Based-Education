@@ -1,0 +1,32 @@
+@* Shared presentation helpers for the Login and Register forms: field error display, the password
+   show/hide button and the Caps Lock hint. They do not change what the forms submit. *@
+<script>
+    // Marks a field invalid (class "error" kept for the existing validation flow) and shows its message.
+    function setFieldError(input, invalid) {
+        input.classList.toggle('error', invalid);
+        if (invalid) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+        const message = document.getElementById(input.id + '-error');
+        if (message) message.hidden = !invalid;
+    }
+
+    document.querySelectorAll('[data-password-toggle]').forEach(btn => {
+        const input = document.getElementById(btn.getAttribute('data-password-toggle'));
+        if (!input) return;
+        btn.addEventListener('click', () => {
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            btn.setAttribute('aria-label', show ? btn.dataset.labelHide : btn.dataset.labelShow);
+            const use = btn.querySelector('use');
+            if (use) use.setAttribute('href', show ? '#i-eye-off' : '#i-eye');
+            input.focus();
+        });
+        const caps = document.getElementById(input.id + '-caps');
+        if (caps) {
+            const update = (e) => { if (e.getModifierState) caps.hidden = !e.getModifierState('CapsLock'); };
+            input.addEventListener('keyup', update);
+            input.addEventListener('keydown', update);
+            input.addEventListener('blur', () => { caps.hidden = true; });
+        }
+    });
+</script>

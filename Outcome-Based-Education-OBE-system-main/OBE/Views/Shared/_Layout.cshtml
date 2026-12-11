@@ -1,555 +1,243 @@
-﻿@{
+@{
     // OBE-01: user name and role come from the authenticated cookie claims.
     var userName = User.Identity?.Name;
     var RoleUser = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+    var isSignedIn = User.Identity?.IsAuthenticated == true;
+    // Navigation shows the Users & roles item to administrators only (UI only; the controller enforces AdminOnly).
+    var isAdmin = isSignedIn && (await AuthorizationService.AuthorizeAsync(User, AppPolicies.AdminOnly)).Succeeded;
     // U-02: highlight the sidebar item of the current section (was hard-coded on PLOs).
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
-    string NavActive(string controller) =>
-        string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase) ? "nav-item active" : "nav-item";
+    bool IsCurrent(string controller) =>
+        string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase);
+    // aria-current="page" marks (and styles) the active item; Razor omits the attribute when the value is null.
+    string? NavCurrent(string controller) => IsCurrent(controller) ? "page" : null;
+    // Home hosts the dashboard and also Error and Privacy; only the dashboard itself is marked current.
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+    string? DashboardCurrent() => IsCurrent("Home") && string.Equals(currentAction, "Index", StringComparison.OrdinalIgnoreCase) ? "page" : null;
+
+    // Design system: initials for the avatar (display only).
+    string Initials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "";
+        var local = name.Contains('@') ? name[..name.IndexOf('@')] : name;
+        var parts = local.Split(new[] { ' ', '.', '_', '-' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "";
+        return parts.Length == 1
+            ? parts[0][..1].ToUpperInvariant()
+            : (parts[0][..1] + parts[^1][..1]).ToUpperInvariant();
+    }
+    // Role label shown under the user name (display only; the claim value is unchanged).
+    var roleLabel = RoleUser switch
+    {
+        AppRoles.Admin => Html.T("Administrator", "مسؤول النظام"),
+        AppRoles.Instructor => Html.T("Instructor", "عضو هيئة تدريس"),
+        _ => RoleUser
+    };
+    var isArabic = Html.IsArabicUi();
+    var productName = Html.T("OBE System", "نظام OBE");
+
+    var pageTitle = ViewData["Title"] as string;
+    // Page header for redesigned views: ViewData["PageHeader"] = true, with Title, Description,
+    // optional ViewData["Section"] (breadcrumb group) and an optional "PageActions" section.
+    var showPageHeader = ViewData["PageHeader"] is true;
+    // Optional page-scoped class on <main> (e.g. "page-courses") for refinements that apply to one page only.
+    var pageClass = ViewData["PageClass"] as string;
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="@Html.UiLang()" dir="@Html.UiDir()">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>University QMS - Sidebar</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background-color: #f5f7fa;
-            display: flex;
-            min-height: 100vh;
-        }
-
-        .sidebar {
-            width: 280px;
-            background: white;
-            border-right: 1px solid #e5e7eb;
-            display: flex;
-            flex-direction: column;
-            position: fixed;
-            height: 100vh;
-            left: 0;
-            top: 0;
-            z-index: 1000;
-        }
-
-        /* Logo Section */
-        .sidebar-header {
-            padding: 24px 20px;
-            border-bottom: 1px solid #e5e7eb;
-        }
-
-        .logo-container {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .logo-icon {
-            width: 48px;
-            height: 48px;
-            background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-size: 24px;
-        }
-
-        .logo-text {
-            font-size: 1.25rem;
-            font-weight: 600;
-            color: #1e293b;
-        }
-
-        /* Navigation Menu */
-        .sidebar-nav {
-            flex: 1;
-            padding: 16px 0;
-            overflow-y: auto;
-        }
-
-        .nav-item {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            padding: 12px 20px;
-            color: #475569;
-            text-decoration: none;
-            font-size: 0.95rem;
-            font-weight: 500;
-            transition: all 0.2s ease;
-            cursor: pointer;
-            border-left: 3px solid transparent;
-            position: relative;
-        }
-
-            .nav-item:hover {
-                background-color: #f8fafc;
-                color: #1e293b;
-            }
-
-            .nav-item.active {
-                background-color: #eff6ff;
-                color: #2563eb;
-                border-left-color: #2563eb;
-            }
-
-            .nav-item .icon {
-                width: 22px;
-                height: 22px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                font-size: 20px;
-            }
-
-            .nav-item .label {
-                flex: 1;
-            }
-
-        /* Sidebar Footer */
-        .sidebar-footer {
-            border-top: 1px solid #e5e7eb;
-            padding: 16px 20px;
-        }
-
-        .user-profile {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 12px;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: background-color 0.2s;
-            margin-bottom: 8px;
-        }
-
-            .user-profile:hover {
-                background-color: #f8fafc;
-            }
-
-        .user-avatar {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #2563eb;
-            font-size: 18px;
-        }
-
-        .user-info {
-            flex: 1;
-        }
-
-        .user-name {
-            font-size: 0.95rem;
-            font-weight: 600;
-            color: #1e293b;
-            margin-bottom: 2px;
-        }
-
-        .user-role {
-            font-size: 0.8rem;
-            color: #64748b;
-        }
-
-        .logout-btn {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 12px;
-            color: #475569;
-            text-decoration: none;
-            font-size: 0.95rem;
-            font-weight: 500;
-            border-radius: 8px;
-            transition: all 0.2s;
-            cursor: pointer;
-            border: none;
-            background: none;
-            width: 100%;
-        }
-
-            .logout-btn:hover {
-                background-color: #fee2e2;
-                color: #dc2626;
-            }
-
-            .logout-btn .icon {
-                width: 20px;
-                height: 20px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-            }
-
-        /* Main Content Area */
-        .main-content {
-            margin-left: 280px;
-            flex: 1;
-            padding: 32px;
-        }
-
-        .content-header {
-            margin-bottom: 32px;
-        }
-
-            .content-header h1 {
-                font-size: 2rem;
-                font-weight: 700;
-                color: #1e293b;
-                margin-bottom: 8px;
-            }
-
-            .content-header p {
-                font-size: 1rem;
-                color: #64748b;
-            }
-
-        .content-card {
-            background: white;
-            border-radius: 12px;
-            padding: 32px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-        }
-
-        /* Mobile Menu Toggle */
-        .mobile-menu-toggle {
-            display: none;
-            position: fixed;
-            top: 20px;
-            left: 20px;
-            z-index: 1100;
-            background: white;
-            border: 1px solid #e5e7eb;
-            border-radius: 8px;
-            padding: 10px;
-            cursor: pointer;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-        }
-
-        .hamburger {
-            width: 24px;
-            height: 20px;
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-
-            .hamburger span {
-                width: 100%;
-                height: 3px;
-                background: #1e293b;
-                border-radius: 2px;
-                transition: all 0.3s;
-            }
-
-        /* Mobile Responsive */
-        @@media (max-width: 768px) {
-            .mobile-menu-toggle
-
-        {
-            display: block;
-        }
-
-        .sidebar {
-            transform: translateX(-100%);
-            transition: transform 0.3s ease;
-        }
-
-            .sidebar.open {
-                transform: translateX(0);
-            }
-
-        .main-content {
-            margin-left: 0;
-            padding: 80px 20px 20px;
-        }
-
-        .sidebar-overlay {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 0, 0, 0.5);
-            z-index: 999;
-        }
-
-            .sidebar-overlay.active {
-                display: block;
-            }
-
-        }
-
-        /* Scrollbar Styling */
-        .sidebar-nav::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        .sidebar-nav::-webkit-scrollbar-track {
-            background: transparent;
-        }
-
-        .sidebar-nav::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 3px;
-        }
-
-            .sidebar-nav::-webkit-scrollbar-thumb:hover {
-                background: #94a3b8;
-            }
-    </style>
+    <title>@(string.IsNullOrWhiteSpace(pageTitle) ? productName : pageTitle + " · " + productName)</title>
+    @if (isArabic)
+    {
+        <link rel="preload" href="~/lib/ibm-plex/fonts/ibm-plex-sans-arabic-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
+    }
+    else
+    {
+        <link rel="preload" href="~/lib/ibm-plex/fonts/ibm-plex-sans-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+    }
+    @* Sidebar rail state before first paint (no layout jump): stored preference, otherwise collapsed below 1280px.
+       Presentation only; applies from 1024px (below that the sidebar is a drawer). *@
     <script>
-        // OBE-11: antiforgery token for fetch() POST requests (sent as the RequestVerificationToken header).
-        function getAntiForgeryToken() {
-            const input = document.querySelector('#antiForgeryForm input[name="__RequestVerificationToken"]');
-            return input ? input.value : '';
-        }
-
-        // OBE-06: safe table-cell builders. Data is written with textContent, never parsed as HTML.
-        // opts: { spanClass, tdClass, dir, style }
-        function safeCell(value, opts = {}) {
-            const td = document.createElement('td');
-            if (opts.tdClass) td.className = opts.tdClass;
-            if (opts.dir) td.dir = opts.dir;
-            if (opts.style) td.style.cssText = opts.style;
-            const text = (value === null || value === undefined) ? '' : String(value);
-            if (opts.spanClass) {
-                const span = document.createElement('span');
-                span.className = opts.spanClass;
-                span.textContent = text;
-                td.appendChild(span);
-            } else {
-                td.textContent = text;
-            }
-            return td;
-        }
-
-        function actionButton(className, label, title, onClick) {
-            const btn = document.createElement('button');
-            btn.className = className;
-            btn.textContent = label;
-            if (title) btn.title = title;
-            btn.addEventListener('click', onClick);
-            return btn;
-        }
-
-        // Cell holding action buttons; wrapperClass (e.g. 'actions') adds an inner <div>.
-        function actionsCell(wrapperClass, buttons) {
-            const td = document.createElement('td');
-            const host = wrapperClass ? document.createElement('div') : td;
-            if (wrapperClass) { host.className = wrapperClass; td.appendChild(host); }
-            buttons.forEach((b, i) => {
-                if (i > 0) host.appendChild(document.createTextNode(' '));
-                host.appendChild(b);
-            });
-            return td;
-        }
-
-        // Phase 3: show a readable message for a failed fetch() response.
-        // 401/403 and antiforgery 400s have empty bodies; 5xx bodies may contain technical details, so they are not shown.
-        async function showRequestError(response, prefix = 'Error') {
-            let message;
-            if (response.status === 401) {
-                alert('Your session has expired. Please log in again.\nانتهت الجلسة، يرجى تسجيل الدخول مرة أخرى.');
-                window.location.href = '/User/Login';
-                return;
-            }
-            if (response.status === 403) {
-                message = 'You do not have permission to perform this action.\nليس لديك صلاحية لتنفيذ هذا الإجراء.';
-            } else if (response.status >= 500) {
-                message = `The server could not complete the request (HTTP ${response.status}). Please try again.`;
-            } else {
-                let text = '';
-                try { text = (await response.text()).trim(); } catch (e) { }
-                if (!text || text.startsWith('<')) {
-                    message = response.status === 400
-                        ? 'The request was rejected. Please reload the page and try again.'
-                        : `The request failed (HTTP ${response.status}).`;
-                } else {
-                    message = text;
-                }
-            }
-            alert(prefix + ': ' + message);
-        }
+        (function () {
+            try {
+                var pref = localStorage.getItem('obe-sidebar');
+                var collapsed = pref ? pref === 'collapsed' : window.innerWidth < 1280;
+                if (collapsed) document.documentElement.classList.add('app-collapsed');
+            } catch (e) { }
+        })();
     </script>
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/base.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/components.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true">
+    @* Shared page helpers (getAntiForgeryToken, safeCell, actionButton, actionsCell, showRequestError, obeIcon, uiText).
+       Loaded synchronously, as the former inline script was, so they exist before any view script runs. *@
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/obe-ui.js" asp-append-version="true" defer></script>
 </head>
-<body>
+<body class="app-body">
+    <a class="ui-skip-link" href="#content">@Html.T("Skip to main content", "انتقل إلى المحتوى الرئيسي")</a>
+    <partial name="_IconSprite" />
     <div id="antiForgeryForm" hidden>@Html.AntiForgeryToken()</div>
-    <!-- Mobile Menu Toggle -->
-    <div class="mobile-menu-toggle" onclick="toggleSidebar()">
-        <div class="hamburger">
-            <span></span>
-            <span></span>
-            <span></span>
-        </div>
-    </div>
 
-    <!-- Sidebar Overlay for Mobile -->
-    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+    <!-- Mobile and tablet top bar (hidden from 1024px) -->
+    <header class="app-topbar">
+        <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost ui-btn--md" id="sidebarToggle"
+                aria-controls="sidebar" aria-expanded="false" aria-label="@Html.T("Open navigation", "فتح القائمة")" title="@Html.T("Navigation", "القائمة")">
+            @Html.Icon("menu", "lg")
+        </button>
+        <span class="app-topbar__brand">
+            <span class="app-brand__mark" aria-hidden="true">OBE</span>
+            <span>@productName</span>
+        </span>
+    </header>
 
-    <!-- Sidebar -->
-    <aside class="sidebar" id="sidebar">
-        <!-- Logo Section -->
-        <div class="sidebar-header">
-            <div class="logo-container">
-                <div class="logo-icon">🎓</div>
-                <div class="logo-text">University QMS</div>
-            </div>
-        </div>
+    <!-- Sidebar overlay for the mobile drawer -->
+    <div class="app-overlay" id="sidebarOverlay" aria-hidden="true"></div>
 
-        <!-- Navigation Menu -->
-        <nav class="sidebar-nav">
-       
-            <a class="@NavActive("Program")" asp-action="GetProgram" asp-controller="Program">
-                <span class="icon">📚</span>
-                <span class="label">Programs</span>
-            </a>
-            <a  class="@NavActive("CollegeGoal")" asp-action="GetAllCollage" asp-controller="CollegeGoal" >
-                <span class="icon">📋</span>
-                <span class="label">College & Dept Goals</span>
+    <aside class="app-sidebar" id="sidebar" aria-label="@Html.T("Main navigation", "التنقل الرئيسي")">
+        <a class="app-brand" asp-action="Index" asp-controller="Home">
+            <span class="app-brand__mark" aria-hidden="true">OBE</span>
+            <span class="app-brand__text">
+                <span class="app-brand__name">@productName</span>
+                <span class="app-brand__sub">@Html.T("Outcome-Based Education", "التعليم القائم على المخرجات")</span>
+            </span>
+        </a>
+
+        <nav class="app-nav" aria-label="@Html.T("Main", "الرئيسية")">
+            <a class="app-nav__item" data-rail-tip aria-current="@DashboardCurrent()" asp-action="Index" asp-controller="Home">
+                @Html.Icon("layout-dashboard", "md")
+                <span>@Html.T("Dashboard", "لوحة المعلومات")</span>
             </a>
 
-            <a asp-controller="Course" asp-action="GetAllCourse"  class="@NavActive("Course")" >
-                <span class="icon">📚</span>
-                <span class="label">Courses</span>
+            <div class="app-nav__group" aria-hidden="true">@Html.T("Curriculum", "الخطط الدراسية")</div>
+            <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("Program")" asp-action="GetProgram" asp-controller="Program">
+                @Html.Icon("graduation-cap", "md")
+                <span>@Html.T("Programs", "البرامج")</span>
+            </a>
+            <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("Course")" asp-controller="Course" asp-action="GetAllCourse">
+                @Html.Icon("book-open", "md")
+                <span>@Html.T("Courses", "المقررات")</span>
             </a>
 
-            <a class="@NavActive("CourseGoal")"
-               asp-action="GetCourseGoals"
-               asp-controller="CourseGoal">
-                <span class="icon">✓</span>
-                <span class="label">CLOs</span>
+            <div class="app-nav__group" aria-hidden="true">@Html.T("Outcomes", "المخرجات")</div>
+            <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("CollegeGoal")" asp-action="GetAllCollage" asp-controller="CollegeGoal">
+                @Html.Icon("landmark", "md")
+                <span>@Html.T("College & dept goals", "أهداف الكلية والقسم")</span>
             </a>
-          
-            <a  asp-controller="ProgramGoal" asp-action="GetProgramGoals"  class="@NavActive("ProgramGoal")" >
-                <span class="icon">🎯</span>
-                <span class="label">PLOs</span>
+            <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("ProgramGoal")" asp-controller="ProgramGoal" asp-action="GetProgramGoals">
+                @Html.Icon("target", "md")
+                <span>@Html.T("Program outcomes (PLOs)", "مخرجات البرامج (PLOs)")</span>
             </a>
-            
-        </nav> 
-       
-           <div class="sidebar-footer">
-            <div class="user-profile">
-                <div class="user-avatar">👤</div>
-                <div class="user-info">
-                    <div class="user-name">@userName</div>
-                    <div class="user-role">@RoleUser</div>
+            <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("CourseGoal")" asp-action="GetCourseGoals" asp-controller="CourseGoal">
+                @Html.Icon("list-checks", "md")
+                <span>@Html.T("Course outcomes (CLOs)", "مخرجات المقررات (CLOs)")</span>
+            </a>
+            <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("OutcomeMap")" asp-action="Index" asp-controller="OutcomeMap">
+                @Html.Icon("git-merge", "md")
+                <span>@Html.T("CLO–PLO mapping", "ربط CLO بـ PLO")</span>
+            </a>
+
+            @if (isAdmin)
+            {
+                <div class="app-nav__group" aria-hidden="true">@Html.T("Administration", "الإدارة")</div>
+                <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("UserManagement")" asp-action="Index" asp-controller="UserManagement">
+                    @Html.Icon("users", "md")
+                    <span>@Html.T("Users & roles", "المستخدمون والأدوار")</span>
+                </a>
+            }
+        </nav>
+
+        <div class="app-sidebar__footer">
+            <button type="button" class="app-signout app-collapse" id="sidebarCollapse" data-rail-tip
+                    aria-controls="sidebar" aria-expanded="true"
+                    data-label-collapse="@Html.T("Collapse sidebar", "طي القائمة")"
+                    data-label-expand="@Html.T("Expand sidebar", "توسيع القائمة")">
+                @Html.Icon("panel-left-close", "md", directional: true)
+                <span>@Html.T("Collapse sidebar", "طي القائمة")</span>
+            </button>
+            <div class="app-lang" role="group" aria-label="@Html.T("Interface language", "لغة الواجهة")">
+                @Html.Icon("languages", "md")
+                <div class="ui-segmented ui-segmented--dark">
+                    <button type="button" data-ui-lang="en" lang="en" aria-pressed="@(isArabic ? "false" : "true")">English</button>
+                    <button type="button" data-ui-lang="ar" lang="ar" aria-pressed="@(isArabic ? "true" : "false")">العربية</button>
                 </div>
+                @* Collapsed rail: one button that switches to the other language. *@
+                <button type="button" class="app-lang__compact" data-rail-tip data-ui-lang="@(isArabic ? "en" : "ar")"
+                        lang="@(isArabic ? "en" : "ar")" aria-label="@(isArabic ? "English" : "العربية")">@(isArabic ? "EN" : "ع")</button>
             </div>
+            @if (isSignedIn)
+            {
+                <div class="app-user" data-rail-tip="@userName · @roleLabel">
+                    <span class="ui-avatar" aria-hidden="true">@Initials(userName)</span>
+                    <span class="app-user__text">
+                        <span class="app-user__name" dir="auto">@userName</span>
+                        <span class="app-user__role">@roleLabel</span>
+                    </span>
+                </div>
 
-
-
-            <form id="logoutForm" method="post" action="/User/Logout" style="margin:0">
-                @Html.AntiForgeryToken()
-                <button type="button" class="logout-btn" onclick="logout()">
-                <span class="icon">🚪</span>
-                <span>Logout</span>
-				</button>
-			</form>
-		</div>
+                <form id="logoutForm" method="post" action="/User/Logout" style="margin:0">
+                    @Html.AntiForgeryToken()
+                    <button type="button" class="app-signout" data-rail-tip onclick="logout()">
+                        @Html.Icon("log-out", "md", directional: true)
+                        <span>@Html.T("Sign out", "تسجيل الخروج")</span>
+                    </button>
+                </form>
+            }
+        </div>
     </aside>
 
-    <!-- Main Content Area -->
-    <main class="main-content">
-        <div class="content-header">
-            <div class="content-header">
-                <h1>@(ViewData["Title"] ?? "Default Title")</h1>
-                <p>@(ViewData["Description"] ?? "University QMS System")</p>
+    <main class="app-main @pageClass" id="content" tabindex="-1">
+        @if (showPageHeader)
+        {
+            <div class="app-page-header">
+                <div class="app-page-header__text">
+                    @if (ViewData["Section"] is string sectionLabel && sectionLabel.Length > 0)
+                    {
+                        <nav class="app-page-header__crumb" aria-label="@Html.T("Breadcrumb", "مسار التنقل")">
+                            <span>@sectionLabel</span>
+                            @Html.Icon("chevron-right", directional: true)
+                            <span aria-current="page">@pageTitle</span>
+                        </nav>
+                    }
+                    <h1 class="app-page-header__title">@pageTitle</h1>
+                    @if (ViewData["Description"] is string description && description.Length > 0)
+                    {
+                        <p class="app-page-header__description">@description</p>
+                    }
+                </div>
+                @if (IsSectionDefined("PageActions"))
+                {
+                    <div class="app-page-header__actions">@RenderSection("PageActions")</div>
+                }
             </div>
-        </div>
+        }
         @RenderBody()
     </main>
 
+    <div class="ui-toast-region" id="ui-toast-region" aria-label="@Html.T("Notifications", "الإشعارات")"></div>
+
     <script>
-        // Set active navigation item
-        function setActive(event, page) {
-            event.preventDefault();
-
-            // Remove active class from all nav items
-            document.querySelectorAll('.nav-item').forEach(item => {
-                item.classList.remove('active');
-            });
-
-            // Add active class to clicked item
-            event.currentTarget.classList.add('active');
-
-            // Update content header based on page
-            const pageNames = {
-                'dashboard': 'Dashboard',
-                'university-goals': 'University Goals',
-                'college-dept-goals': 'College & Dept Goals',
-                'courses': 'Courses',
-                'clos': 'CLOs',
-                'plos': 'PLOs',
-                'clo-plo-mapping': 'CLO-PLO Mapping',
-                'reports': 'Reports',
-                'profile': 'Profile'
-            };
-
-            document.querySelector('.content-header h1').textContent = pageNames[page];
-
-            // Close sidebar on mobile after selection
-            if (window.innerWidth <= 768) {
-                toggleSidebar();
-            }
-        }
-
-        // Toggle sidebar for mobile
+        // Kept as globals for compatibility; the drawer logic lives in OBE.shell (wwwroot/js/obe-ui.js).
         function toggleSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebarOverlay');
-
-            sidebar.classList.toggle('open');
-            overlay.classList.toggle('active');
+            if (window.OBE && OBE.shell) OBE.shell.toggle();
         }
 
-        // Logout function
-        function logout() {
-            if (confirm('Are you sure you want to logout?')) {
-                // OBE-18: POST with antiforgery token; the server signs out and clears the session.
+        // Sign out: same confirmation step as before, with the accessible design-system dialog
+        // (falls back to the native confirm if the UI script is unavailable).
+        // OBE-18: POST with antiforgery token; the server signs out and clears the session.
+        async function logout() {
+            const message = uiText('Are you sure you want to sign out?', 'هل تريد تسجيل الخروج؟');
+            const confirmed = (window.OBE && OBE.ui)
+                ? await OBE.ui.confirm({ title: uiText('Sign out?', 'تسجيل الخروج؟'), message, confirmLabel: uiText('Sign out', 'تسجيل الخروج') })
+                : confirm(message);
+            if (confirmed) {
                 document.getElementById('logoutForm').submit();
             }
         }
-
-        // Close sidebar when clicking outside on mobile
-        document.addEventListener('click', function(event) {
-            const sidebar = document.getElementById('sidebar');
-            const toggle = document.querySelector('.mobile-menu-toggle');
-
-            if (window.innerWidth <= 768 &&
-                sidebar.classList.contains('open') &&
-                !sidebar.contains(event.target) &&
-                !toggle.contains(event.target)) {
-                toggleSidebar();
-            }
-        });
-
-        // Handle window resize
-        window.addEventListener('resize', function() {
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebarOverlay');
-
-            if (window.innerWidth > 768) {
-                sidebar.classList.remove('open');
-                overlay.classList.remove('active');
-            }
-        });
     </script>
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

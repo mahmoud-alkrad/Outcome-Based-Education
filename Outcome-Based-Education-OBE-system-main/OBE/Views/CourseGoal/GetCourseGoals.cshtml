@@ -1,748 +1,282 @@
-﻿@model IEnumerable<OBE.Models.CourseGoal>
+@model IEnumerable<OBE.Models.CourseGoal>
 
 @{
-    ViewData["Title"] = "CourseGoal";
-    ViewData["Description"] = "Manage coursesGoal across different programs";
-    Layout = "~/Views/Shared/_Layout.cshtml";    
+    ViewData["Title"] = Html.T("Course outcomes (CLOs)", "مخرجات المقررات (CLOs)");
+    ViewData["Section"] = Html.T("Outcomes", "المخرجات");
+    ViewData["Description"] = Html.T("Course learning outcomes for each course.", "مخرجات التعلم لكل مقرر.");
+    ViewData["PageHeader"] = true;
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    // CLO actions are available to Admin and Instructor (the controller's AdminOrInstructor policy), as before.
+    var courseList = (ViewBag.Course as IEnumerable<OBE.Models.Course> ?? Enumerable.Empty<OBE.Models.Course>())
+        .OrderBy(c => c.Code).ToList();
+    string CourseLabel(OBE.Models.Course c) =>
+        c.Code + " — " + (Html.IsArabicUi() ? (string.IsNullOrWhiteSpace(c.NameAr) ? c.NameEn : c.NameAr) : (string.IsNullOrWhiteSpace(c.NameEn) ? c.NameAr : c.NameEn));
 }
 
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background-color: #f5f7fa;
-            padding: 32px;
-        }
-
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-        }
-
-        /* Header Section */
-        .page-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            margin-bottom: 32px;
-        }
-
-        .header-content h1 {
-            font-size: 2rem;
-            font-weight: 700;
-            color: #1e293b;
-            margin-bottom: 8px;
-        }
-
-        .header-content p {
-            font-size: 1rem;
-            color: #64748b;
-        }
-
-        .btn-add {
-            background: #2563eb;
-            color: white;
-            border: none;
-            padding: 12px 24px;
-            border-radius: 8px;
-            font-size: 0.95rem;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            transition: all 0.2s;
-            box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);
-        }
-
-            .btn-add:hover {
-                background: #1d4ed8;
-                transform: translateY(-1px);
-                box-shadow: 0 4px 8px rgba(37, 99, 235, 0.3);
-            }
-
-        /* Filter Section */
-        .filter-section {
-            background: white;
-            border-radius: 12px;
-            padding: 24px;
-            margin-bottom: 24px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-        }
-
-        .filter-label {
-            font-size: 0.9rem;
-            font-weight: 600;
-            color: #1e293b;
-            margin-bottom: 12px;
-            display: block;
-        }
-
-        .filter-select {
-            width: 100%;
-            max-width: 400px;
-            padding: 12px 16px;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            font-size: 1rem;
-            color: #1e293b;
-            background: white;
-            cursor: pointer;
-            transition: all 0.2s;
-            appearance: none;
-            background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%2364748b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 16px center;
-            padding-right: 48px;
-        }
-
-            .filter-select:focus {
-                outline: none;
-                border-color: #2563eb;
-                box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-            }
-
-        /* Table Section */
-        .table-container {
-            background: white;
-            border-radius: 12px;
-            overflow: hidden;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        thead {
-            background: #f8fafc;
-            border-bottom: 1px solid #e2e8f0;
-        }
-
-        th {
-            padding: 16px 20px;
-            text-align: left;
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: #475569;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        td {
-            padding: 20px;
-            border-bottom: 1px solid #f1f5f9;
-            color: #1e293b;
-            font-size: 0.95rem;
-        }
-
-        tbody tr {
-            transition: background-color 0.2s;
-        }
-
-            tbody tr:hover {
-                background-color: #f8fafc;
-            }
-
-            tbody tr:last-child td {
-                border-bottom: none;
-            }
-
-        .clo-id {
-            font-weight: 600;
-            color: #1e293b;
-        }
-
-        .clo-code {
-            font-family: 'Courier New', monospace;
-            font-weight: 600;
-            color: #475569;
-        }
-
-        .clo-description {
-            color: #1e293b;
-            line-height: 1.6;
-        }
-
-        /* Bloom's Level Badge */
-        .bloom-badge {
-            display: inline-block;
-            padding: 6px 12px;
-            border-radius: 6px;
-            font-size: 0.85rem;
-            font-weight: 600;
-        }
-
-        .bloom-understanding {
-            background: #dbeafe;
-            color: #1e40af;
-        }
-
-        .bloom-applying {
-            background: #d1fae5;
-            color: #065f46;
-        }
-
-        .bloom-analyzing {
-            background: #e9d5ff;
-            color: #6b21a8;
-        }
-
-        .bloom-evaluating {
-            background: #fed7aa;
-            color: #9a3412;
-        }
-
-        .bloom-creating {
-            background: #fecaca;
-            color: #991b1b;
-        }
-
-        /* Action Buttons */
-        .actions {
-            display: flex;
-            gap: 8px;
-        }
-
-        .btn-icon {
-            width: 36px;
-            height: 36px;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s;
-            font-size: 16px;
-        }
-
-        .btn-edit {
-            background: #f1f5f9;
-            color: #475569;
-        }
-
-            .btn-edit:hover {
-                background: #e2e8f0;
-                color: #1e293b;
-            }
-
-        .btn-delete {
-            background: #fef2f2;
-            color: #dc2626;
-        }
-
-            .btn-delete:hover {
-                background: #fee2e2;
-                color: #991b1b;
-            }
-
-        /* Modal */
-        .modal {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.5);
-            z-index: 1000;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
-        }
-
-            .modal.active {
-                display: flex;
-            }
-
-        .modal-content {
-            background: white;
-            border-radius: 16px;
-            max-width: 700px;
-            width: 100%;
-            max-height: 90vh;
-            overflow-y: auto;
-            animation: slideUp 0.3s ease-out;
-        }
-
-        @@keyframes slideUp {
-            from
-
-        {
-            opacity: 0;
-            transform: translateY(30px);
-        }
-
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-
-        }
-
-        .modal-header {
-            padding: 24px 32px;
-            border-bottom: 1px solid #e2e8f0;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-            .modal-header h2 {
-                font-size: 1.5rem;
-                font-weight: 700;
-                color: #1e293b;
-            }
-
-        .btn-close {
-            width: 32px;
-            height: 32px;
-            border: none;
-            background: #f1f5f9;
-            border-radius: 6px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 20px;
-            color: #64748b;
-            transition: all 0.2s;
-        }
-
-            .btn-close:hover {
-                background: #e2e8f0;
-                color: #1e293b;
-            }
-
-        .modal-body {
-            padding: 32px;
-        }
-
-        .form-group {
-            margin-bottom: 24px;
-        }
-
-            .form-group label {
-                display: block;
-                margin-bottom: 8px;
-                font-size: 0.9rem;
-                font-weight: 600;
-                color: #1e293b;
-            }
-
-                .form-group label .required {
-                    color: #dc2626;
-                    margin-left: 4px;
-                }
-
-            .form-group input,
-            .form-group textarea,
-            .form-group select {
-                width: 100%;
-                padding: 12px 16px;
-                border: 1px solid #e2e8f0;
-                border-radius: 8px;
-                font-size: 0.95rem;
-                font-family: inherit;
-                transition: all 0.2s;
-            }
-
-                .form-group input:focus,
-                .form-group textarea:focus,
-                .form-group select:focus {
-                    outline: none;
-                    border-color: #2563eb;
-                    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-                }
-
-            .form-group textarea {
-                resize: vertical;
-                min-height: 100px;
-            }
-
-            .form-group small {
-                display: block;
-                margin-top: 6px;
-                color: #64748b;
-                font-size: 0.85rem;
-            }
-
-        .modal-footer {
-            padding: 20px 32px;
-            border-top: 1px solid #e2e8f0;
-            display: flex;
-            justify-content: flex-end;
-            gap: 12px;
-        }
-
-        .btn-secondary {
-            padding: 10px 20px;
-            border: 1px solid #e2e8f0;
-            background: white;
-            border-radius: 8px;
-            font-size: 0.95rem;
-            font-weight: 600;
-            color: #475569;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-            .btn-secondary:hover {
-                background: #f8fafc;
-                border-color: #cbd5e1;
-            }
-
-        .btn-primary {
-            padding: 10px 20px;
-            border: none;
-            background: #2563eb;
-            border-radius: 8px;
-            font-size: 0.95rem;
-            font-weight: 600;
-            color: white;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-            .btn-primary:hover {
-                background: #1d4ed8;
-            }
-
-        .empty-state {
-            text-align: center;
-            padding: 60px 20px;
-        }
-
-        .empty-state-icon {
-            font-size: 64px;
-            margin-bottom: 16px;
-            opacity: 0.3;
-        }
-
-        .empty-state h3 {
-            font-size: 1.25rem;
-            color: #475569;
-            margin-bottom: 8px;
-        }
-
-        .empty-state p {
-            color: #64748b;
-        }
-
-        /* RTL Support */
-        textarea[dir="rtl"]::placeholder {
-            text-align: right;
-        }
-
-        @@media (max-width: 768px) {
-            body
-
-        {
-            padding: 16px;
-        }
-
-        .page-header {
-            flex-direction: column;
-            gap: 16px;
-        }
-
-        .btn-add {
-            width: 100%;
-            justify-content: center;
-        }
-
-        .table-container {
-            overflow-x: auto;
-        }
-
-        table {
-            min-width: 800px;
-        }
-
-        }
-    </style>
-    <div class="container">
-        <!-- Page Header -->
-        <div class="page-header">
-            <div class="header-content">
-                <h1>Course Learning Outcomes (CLOs)</h1>
-                <p>Manage learning outcomes for each course</p>
+@section PageActions {
+    <button type="button" class="ui-btn ui-btn--primary" onclick="openModal('add')">
+        @Html.Icon("plus")<span>@Html.T("Add CLO", "إضافة مخرج")</span>
+    </button>
+}
+
+<section class="ui-card ui-datagrid ui-datagrid--auto" aria-label="@Html.T("CLO list", "قائمة مخرجات المقررات")">
+    <div class="ui-datagrid__toolbar" role="search" aria-label="@Html.T("Find CLOs", "البحث عن مخرجات المقررات")">
+        <div class="ui-datagrid__field ui-datagrid__field--search">
+            <label class="ui-datagrid__label" for="searchInput">@Html.T("Search", "بحث")</label>
+            <div class="ui-input-group">
+                @Html.Icon("search")
+                <input class="ui-input" type="search" id="searchInput" placeholder="@Html.T("CLO code or description", "رمز المخرج أو وصفه")" autocomplete="off">
             </div>
-            <button class="btn-add" onclick="openModal('add')">
-                <span>+</span>
-                <span>Add New CLO</span>
-            </button>
         </div>
-
-        <!-- Filter Section -->
-        <div class="filter-section">
-            <label class="filter-label">Select Course</label>
-            <select class="filter-select" id="courseFilter" onchange="filterByCourse()">
-                @* NEW-14: "All Courses" (empty value) matches the unfiltered table shown on load; filterByCourse() and
-                   openModal('add') already treat an empty value as "no course filter". *@
-                <option value="">All Courses</option>
-                @if (ViewBag.Course != null)
+        <div class="ui-datagrid__field">
+            <label class="ui-datagrid__label" for="courseFilter">@Html.T("Course", "المقرر")</label>
+            @* NEW-14: the empty value ("All courses") matches the unfiltered table shown on load. *@
+            <select class="ui-select" id="courseFilter">
+                <option value="">@Html.T("All courses", "جميع المقررات")</option>
+                @foreach (var c in courseList)
                 {
-                    foreach (var prog in ViewBag.Course)
-                    {
-                        <option value="@prog.Id">@prog.NameEn</option>
-                    }
+                    <option value="@c.Id">@CourseLabel(c)</option>
                 }
             </select>
         </div>
-
-        <!-- CLOs Table -->
-        <div class="table-container">
-            <table>
-                <thead>
-                    <tr>
-                        <th>CLO ID</th>
-                        <th>Code</th>
-                        <th>Course</th>
-                        <th>Description (English)</th>
-                        <th>Description (Arabic)</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="closTableBody">
-                    
-                </tbody>
-            </table>
+        <div class="ui-datagrid__field ui-datagrid__field--sort">
+            <label class="ui-datagrid__label" for="sortSelect">@Html.T("Sort by", "الترتيب حسب")</label>
+            <select class="ui-select" id="sortSelect">
+                <option value="course:ascending">@Html.T("Course code (A–Z)", "رمز المقرر (تصاعدي)")</option>
+                <option value="course:descending">@Html.T("Course code (Z–A)", "رمز المقرر (تنازلي)")</option>
+                <option value="code:ascending">@Html.T("CLO code (A–Z)", "رمز المخرج (تصاعدي)")</option>
+                <option value="code:descending">@Html.T("CLO code (Z–A)", "رمز المخرج (تنازلي)")</option>
+                <option value="description:ascending">@Html.T("Description (A–Z)", "الوصف (أ–ي)")</option>
+            </select>
+        </div>
+        <div class="ui-datagrid__summary">
+            <span id="cloCount" aria-live="polite"></span>
+            <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" id="clearFiltersBtn" hidden>
+                @Html.Icon("x")<span>@Html.T("Clear filters", "مسح عوامل التصفية")</span>
+            </button>
         </div>
     </div>
+    <div class="ui-table-wrap">
+        <table class="ui-table ui-datagrid__table" id="closTable">
+            <caption class="ui-visually-hidden">@Html.T("Course outcomes", "مخرجات المقررات")</caption>
+            <thead>
+                <tr>
+                    <th scope="col" data-cell="lead" data-sort-key="code">@Html.T("Code", "الرمز")</th>
+                    <th scope="col" data-cell="title" data-sort-key="description">@Html.T("Outcome", "المخرج")</th>
+                    <th scope="col" data-cell="meta" data-col="context" data-sort-key="course">@Html.T("Course", "المقرر")</th>
+                    <th scope="col" class="ui-table__actions"><span class="ui-visually-hidden">@Html.T("Actions", "الإجراءات")</span></th>
+                </tr>
+            </thead>
+            <tbody id="closTableBody"></tbody>
+        </table>
+    </div>
+    <div class="ui-pagination" id="cloPagination" hidden></div>
+</section>
 
-    <!-- Modal for Add/Edit CLO -->
-    <div class="modal" id="cloModal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 id="modalTitle">Add New CLO</h2>
-                <button class="btn-close" onclick="closeModal()">×</button>
+<dialog class="ui-dialog" id="cloModal" aria-labelledby="modalTitle" data-ui-dirty-guard>
+    <form id="cloForm" novalidate>
+        <div class="ui-dialog__header">
+            <h2 class="ui-dialog__title" id="modalTitle">@Html.T("Add CLO", "إضافة مخرج")</h2>
+            <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-ui-dialog-close aria-label="@Html.T("Close", "إغلاق")">@Html.Icon("x")</button>
+        </div>
+        <div class="ui-dialog__body">
+            <div class="ui-alert ui-alert--danger" data-form-alert role="alert" hidden>
+                @Html.Icon("circle-x", "md")
+                <div class="ui-alert__body"></div>
             </div>
-            <div class="modal-body">
-                <form id="cloForm">
-                    <div class="form-group">
-                        <label>Course <span class="required">*</span></label>
-                        <select id="courseId" required>
-                            @* NEW-15: empty first option, so "Add New CLO" without a course filter no longer defaults to the
-                               first course; saveCLO() already refuses an empty courseId ("Please fill in all required fields"). *@
-                            <option value="">-- Select Course --</option>
-                            @if (ViewBag.Course != null)
-                            {
-                                foreach (var prog in ViewBag.Course)
-                                {
-                                    <option value="@prog.Id">@prog.NameEn</option>
-                                }
-                            }
-                        </select>
-                    </div>
+            <input type="hidden" id="cloId">
 
-                    <div class="form-group">
-                        <label>CLO Code <span class="required">*</span></label>
-                        <input type="text" id="Code" placeholder="e.g., CLO1" required maxlength="50">
-                        <small>Maximum 50 characters</small>
-                    </div>
-
-                    <div class="form-group">
-                        <label>Description (English) <span class="required">*</span></label>
-                        <textarea id="DescriptionEn" placeholder="Describe the learning outcome in English" required></textarea>
-                        <small>Provide a clear and detailed description</small>
-                    </div>
-
-                    <div class="form-group">
-                        <label>Description (Arabic) <span class="required">*</span></label>
-                        <textarea id="DescriptionAr" placeholder="صف مخرج التعلم بالعربية" required dir="rtl"></textarea>
-                        <small>قدم وصفاً واضحاً ومفصلاً</small>
-                    </div>
-
-                    <input type="hidden" id="cloId">
-                </form>
+            <div class="ui-form-grid">
+                <div class="ui-field">
+                    <label class="ui-label" for="courseId">@Html.T("Course", "المقرر")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                    @* NEW-15: empty first option, so a new CLO never defaults to the first course. *@
+                    <select class="ui-select" id="courseId" required aria-describedby="courseId-error">
+                        <option value="">@Html.T("Select a course", "اختر مقررًا")</option>
+                        @foreach (var c in courseList)
+                        {
+                            <option value="@c.Id">@CourseLabel(c)</option>
+                        }
+                    </select>
+                    <p class="ui-error" id="courseId-error" hidden></p>
+                </div>
+                <div class="ui-field">
+                    <label class="ui-label" for="Code">@Html.T("CLO code", "رمز المخرج")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                    <input class="ui-input" type="text" id="Code" dir="ltr" required maxlength="50" aria-describedby="Code-hint Code-error">
+                    <p class="ui-hint" id="Code-hint">@Html.T("For example CLO1. Up to 50 characters.", "مثل CLO1. حتى 50 حرفًا.")</p>
+                    <p class="ui-error" id="Code-error" hidden></p>
+                </div>
             </div>
-            <div class="modal-footer">
-                <button class="btn-secondary" onclick="closeModal()">Cancel</button>
-                <button class="btn-primary" onclick="saveCLO()">Save CLO</button>
+            <div class="ui-field">
+                <label class="ui-label" for="DescriptionEn">@Html.T("Description (English)", "الوصف (بالإنجليزية)")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                <textarea class="ui-textarea" id="DescriptionEn" lang="en" dir="ltr" rows="3" required aria-describedby="DescriptionEn-error"></textarea>
+                <p class="ui-error" id="DescriptionEn-error" hidden></p>
+            </div>
+            <div class="ui-field">
+                <label class="ui-label" for="DescriptionAr">@Html.T("Description (Arabic)", "الوصف (بالعربية)")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                <textarea class="ui-textarea" id="DescriptionAr" lang="ar" dir="rtl" rows="3" required aria-describedby="DescriptionAr-error"></textarea>
+                <p class="ui-error" id="DescriptionAr-error" hidden></p>
             </div>
         </div>
-    </div>
-     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script>
-    // ==========================================
-    // 1. استقبال البيانات من الداتا بيس عند تحميل الصفحة
-    // ==========================================
-    // بدلاً من let clos = []، نأخذ البيانات الحقيقية
-     var allPrograms = @Html.Raw(Json.Serialize(ViewBag.Course != null 
-            ? ((IEnumerable<dynamic>)ViewBag.Course).Select(p => new { id = p.Id, name = p.NameEn}) 
-            : new List<object>()));
-    var clos = @Html.Raw(Json.Serialize(Model.Select(x => new {
+        <div class="ui-dialog__footer">
+            <button type="button" class="ui-btn ui-btn--secondary" data-ui-dialog-close>@Html.T("Cancel", "إلغاء")</button>
+            <button type="submit" class="ui-btn ui-btn--primary" id="saveCloBtn">@Html.T("Save CLO", "حفظ المخرج")</button>
+        </div>
+    </form>
+</dialog>
+
+@section Scripts {
+<script>
+    // 1. Data from the server
+    const allCourses = @Html.Raw(Json.Serialize(courseList.Select(c => new { id = c.Id, code = c.Code, nameEn = c.NameEn, nameAr = c.NameAr })));
+    const clos = @Html.Raw(Json.Serialize(Model.Select(x => new {
         id = x.Id,
         courseId = x.CourseId,
         code = x.Code,
-        descriptionEn = x.DescriptionEn, 
+        descriptionEn = x.DescriptionEn,
         descriptionAr = x.DescriptionAr
     })));
+    let modalMode = 'add';
+    let table;
 
-    // تعريف المتغيرات
-    var filteredCLOs = [...clos];
-    var currentEditIndex = -1;
-    var modalMode = 'add';
+    function courseById(id) { return allCourses.find(c => c.id === id); }
 
-    // تشغيل الجدول عند الفتح
-    $(document).ready(function() {
-        renderTable();
+    document.addEventListener('DOMContentLoaded', () => {
+        table = OBE.ui.createDataTable({
+            table: document.getElementById('closTable'),
+            tbody: document.getElementById('closTableBody'),
+            pagination: document.getElementById('cloPagination'),
+            count: document.getElementById('cloCount'),
+            search: document.getElementById('searchInput'),
+            sortSelect: document.getElementById('sortSelect'),
+            clearButton: document.getElementById('clearFiltersBtn'),
+            searchText: c => [c.id, c.code, c.descriptionEn, c.descriptionAr].join(' '),
+            filters: [{ el: document.getElementById('courseFilter'), test: (c, v) => c.courseId == v }],
+            sorters: {
+                code: c => c.code,
+                description: c => localName(c.descriptionEn, c.descriptionAr),
+                course: c => (courseById(c.courseId) || {}).code || ''
+            },
+            defaultSort: { key: 'course', dir: 'ascending' },
+            countText: (shown, total) => shown === total
+                ? uiText(`${total} ${enPlural(total, 'CLO', 'CLOs')}`, `${total} مخرج`)
+                : uiText(`${shown} of ${total} ${enPlural(total, 'CLO', 'CLOs')}`, `${shown} من ${total} مخرج`),
+            renderRow,
+            empty: () => OBE.ui.emptyState({
+                icon: 'list-checks',
+                title: uiText('No CLOs yet', 'لا توجد مخرجات مقررات بعد'),
+                text: uiText('Course learning outcomes will appear here once they are added.', 'ستظهر مخرجات تعلم المقررات هنا بعد إضافتها.'),
+                action: { label: uiText('Add CLO', 'إضافة مخرج'), icon: 'plus', onClick: () => openModal('add') }
+            }),
+            noResults: () => OBE.ui.emptyState({
+                icon: 'search',
+                title: uiText('No matching CLOs', 'لا توجد مخرجات مطابقة'),
+                text: uiText('This course has no CLOs yet, or nothing matches the search.', 'لا توجد مخرجات لهذا المقرر بعد، أو لا يوجد ما يطابق البحث.'),
+                action: { label: uiText('Add CLO', 'إضافة مخرج'), icon: 'plus', onClick: () => openModal('add') }
+            })
+        });
+        table.setItems(clos);
+        document.getElementById('cloForm').addEventListener('submit', (e) => { e.preventDefault(); saveCLO(); });
     });
 
-    // ==========================================
-    // 2. دوال العرض والفلترة
-    // ==========================================
-    function filterByCourse() {
-        const selectedCourse = document.getElementById('courseFilter').value;
-        if (!selectedCourse) {
-            filteredCLOs = [...clos];
+    function renderRow(clo) {
+        // OBE-06: rows are built with DOM APIs (textContent), never innerHTML.
+        const tr = document.createElement('tr');
+        const descTd = nameCell(clo.descriptionEn, clo.descriptionAr);
+        descTd.querySelectorAll('span').forEach(s => s.classList.add('ui-clamp-2'));
+        const course = courseById(clo.courseId);
+        const courseTd = document.createElement('td');
+        if (course) {
+            const code = document.createElement('span');
+            code.className = 'ui-datagrid__code';
+            code.textContent = course.code ?? '';
+            const name = document.createElement('span');
+            name.className = 'ui-cell-secondary';
+            name.dir = 'auto';
+            name.textContent = localName(course.nameEn, course.nameAr);
+            courseTd.append(code, name);
         } else {
-            // تحويل القيمة لرقم للمقارنة
-            filteredCLOs = clos.filter(clo => clo.courseId == selectedCourse);
+            courseTd.textContent = uiText('Unknown course', 'مقرر غير معروف');
         }
-        renderTable();
+        tr.append(
+            gridCodeCell(clo.code),
+            descTd,
+            courseTd,
+            rowActions([
+                { icon: 'pencil', label: uiText('Edit CLO ', 'تعديل المخرج ') + (clo.code ?? ''), tooltip: uiText('Edit', 'تعديل'), onClick: () => openModal('edit', clo.id) },
+                { icon: 'trash-2', danger: true, separated: true, label: uiText('Delete CLO ', 'حذف المخرج ') + (clo.code ?? ''), tooltip: uiText('Delete', 'حذف'), onClick: () => deleteCLO(clo.id) }
+            ])
+        );
+        return tr;
     }
 
-    function renderTable() {
-        const tbody = document.getElementById('closTableBody');
-        tbody.innerHTML = '';
-
-        if (filteredCLOs.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:20px;">No CLOs Found</td></tr>`;
-            return;
-        }
-
-        filteredCLOs.forEach((clo, index) => {
-            const progObj = allPrograms.find(p => p.id === clo.courseId);
-                const courseName = progObj ? progObj.name : 'Unknown Course';
-            // OBE-06: build the row with DOM APIs (textContent) instead of innerHTML.
-            const tr = document.createElement('tr');
-            tr.append(
-                safeCell(clo.id),
-                safeCell(clo.code, { spanClass: 'clo-code' }),
-                safeCell(courseName, { spanClass: 'clo-code' }),
-                safeCell(clo.descriptionEn),
-                safeCell(clo.descriptionAr, { dir: 'rtl' }),
-                actionsCell('actions', [
-                    actionButton('btn-icon btn-edit', '✏️', null, () => openModal('edit', index)),
-                    actionButton('btn-icon btn-delete', '🗑️', null, () => deleteCLO(clo.id))
-                ])
-            );
-            tbody.appendChild(tr);
-        });
-    }
-
-    // ==========================================
-    // 3. دوال المودال
-    // ==========================================
-    function openModal(mode, index = -1) {
+    // 2. Add / edit dialog
+    function openModal(mode, id = null) {
         modalMode = mode;
         const modal = document.getElementById('cloModal');
-        const title = document.getElementById('modalTitle');
-
+        document.getElementById('cloForm').reset();
+        OBE.form.clear(modal);
         if (mode === 'add') {
-            title.textContent = 'Add New CLO';
-            document.getElementById('cloForm').reset();
-            document.getElementById('cloId').value = '0'; // صفر تعني إضافة جديد
-            
-            // تحديد الكورس تلقائياً إذا كان مفلتراً
+            document.getElementById('modalTitle').textContent = uiText('Add CLO', 'إضافة مخرج');
+            document.getElementById('cloId').value = '0'; // 0 = new
+            // Preselect the course when the list is filtered by one.
             const filterVal = document.getElementById('courseFilter').value;
-            if(filterVal) document.getElementById('courseId').value = filterVal;
-
+            if (filterVal) document.getElementById('courseId').value = filterVal;
         } else {
-            title.textContent = 'Edit CLO';
-            const clo = filteredCLOs[index];
-            
+            document.getElementById('modalTitle').textContent = uiText('Edit CLO', 'تعديل المخرج');
+            const clo = clos.find(c => c.id === id);
+            if (!clo) return;
             document.getElementById('cloId').value = clo.id;
-            document.getElementById('courseId').value = clo.courseId;
-            document.getElementById('Code').value = clo.code;
-            document.getElementById('DescriptionEn').value = clo.descriptionEn;
-            document.getElementById('DescriptionAr').value = clo.descriptionAr;
+            document.getElementById('courseId').value = clo.courseId ?? '';
+            document.getElementById('Code').value = clo.code ?? '';
+            document.getElementById('DescriptionEn').value = clo.descriptionEn ?? '';
+            document.getElementById('DescriptionAr').value = clo.descriptionAr ?? '';
         }
-        modal.classList.add('active');
+        OBE.ui.openDialog(modal);
     }
 
     function closeModal() {
-        document.getElementById('cloModal').classList.remove('active');
+        OBE.ui.closeDialog('cloModal');
     }
 
-    // ==========================================
-    // 4. الحفظ في الداتا بيس (AJAX Fetch)
-    // ==========================================
+    // 3. Save. Same request as before: Id, CourseId, Code, DescriptionEn, DescriptionAr.
     async function saveCLO() {
-        // جلب القيم
+        const modal = document.getElementById('cloModal');
+        OBE.form.clear(modal);
         const id = document.getElementById('cloId').value;
-        const courseId = document.getElementById('courseId').value;
-        const code = document.getElementById('Code').value;
-        const DescriptionEn = document.getElementById('DescriptionEn').value;
-        const DescriptionAr = document.getElementById('DescriptionAr').value;
+        const fields = ['courseId', 'Code', 'DescriptionEn', 'DescriptionAr'].map(f => document.getElementById(f));
+        const required = uiText('This field is required.', 'هذا الحقل مطلوب.');
+        let valid = true;
+        fields.forEach(f => { if (!f.value) { OBE.form.invalid(f, required); valid = false; } });
+        if (!valid) { OBE.form.focusFirstInvalid(modal); return; }
 
-        // التحقق
-        if (!courseId || !code || !DescriptionAr || !DescriptionEn) {
-            alert('Please fill in all required fields');
-            return;
-        }
-
-        // تجهيز البيانات
+        const [courseEl, codeEl, enEl, arEl] = fields;
         const formData = new FormData();
         formData.append('Id', id);
-        formData.append('CourseId', courseId);
-        formData.append('Code', code);
-        formData.append('DescriptionEn', DescriptionEn); // لاحظ: يجب أن تطابق اسم البروبرتي في C# Model
-        formData.append('DescriptionAr', DescriptionAr);
-        const url = modalMode === 'add' ? '/CourseGoal/CreateCourseGoal' : '/CourseGoal/UpdateCourseGoal';
-        try {
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: { 'RequestVerificationToken': getAntiForgeryToken() },
-                body: formData
-            });
+        formData.append('CourseId', courseEl.value);
+        formData.append('Code', codeEl.value);
+        formData.append('DescriptionEn', enEl.value);
+        formData.append('DescriptionAr', arEl.value);
 
-            if (response.ok) {
-                alert('Saved Successfully!');
-                location.reload(); // تحديث الصفحة لرؤية البيانات من الداتا بيس
-            } else {
-                await showRequestError(response);
-            }
-        } catch (error) {
-            console.error(error);
-            alert('Connection Failed');
-        }
+        await saveRecord({
+            url: modalMode === 'add' ? '/CourseGoal/CreateCourseGoal' : '/CourseGoal/UpdateCourseGoal',
+            formData,
+            dialog: modal,
+            button: document.getElementById('saveCloBtn'),
+            successTitle: modalMode === 'add' ? uiText('CLO added', 'تمت إضافة المخرج') : uiText('CLO updated', 'تم تحديث المخرج')
+        });
     }
 
-    // ==========================================
-    // 5. الحذف من الداتا بيس
-    // ==========================================
+    // 4. Delete
     async function deleteCLO(id) {
-        if (!confirm('Are you sure?')) return;
-
-        const formData = new FormData();
-        formData.append('id', id);
-
-        try {
-            const response = await fetch('/CourseGoal/DeleteCourseGoal', {
-                method: 'POST',
-                headers: { 'RequestVerificationToken': getAntiForgeryToken() },
-                body: formData
-            });
-
-            if (response.ok) {
-                alert('Deleted Successfully!');
-                location.reload();
-            } else {
-                await showRequestError(response, 'Error deleting item');
-            }
-        } catch (error) {
-            console.error(error);
-            alert('Connection Failed');
-        }
+        const clo = clos.find(c => c.id === id);
+        await deleteRecord({
+            url: '/CourseGoal/DeleteCourseGoal',
+            id,
+            title: uiText('Delete CLO?', 'حذف المخرج؟'),
+            message: uiText(`${clo?.code ?? ''} will be permanently deleted.`,
+                            `سيُحذف ${clo?.code ?? ''} نهائيًا. لا يمكن حذف المخرجات المربوطة بمخرجات البرامج.`),
+            successTitle: uiText('CLO deleted', 'تم حذف المخرج')
+        });
     }
 </script>
+}

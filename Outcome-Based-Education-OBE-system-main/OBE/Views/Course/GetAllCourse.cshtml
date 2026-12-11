@@ -1,380 +1,596 @@
-﻿@model IEnumerable<OBE.Models.Course>
+@model IEnumerable<OBE.Models.Course>
 @{
-    ViewData["Title"] = "Courses";
-    ViewData["Description"] = "Manage courses across different programs";
+    ViewData["Title"] = Html.T("Courses", "المقررات");
+    ViewData["Section"] = Html.T("Curriculum", "الخطط الدراسية");
+    ViewData["Description"] = Html.T("All courses, the programs they are linked to, and their learning outcomes.", "جميع المقررات والبرامج المرتبطة بها ومخرجات التعلم الخاصة بها.");
+    ViewData["PageHeader"] = true;
     Layout = "~/Views/Shared/_Layout.cshtml";
     // Phase 3: create/edit/delete are AdminOnly on the server; only show them to users who pass that policy.
     var canManage = (await AuthorizationService.AuthorizeAsync(User, AppPolicies.AdminOnly)).Succeeded;
+    var programs = (ViewBag.Programs as IEnumerable<OBE.Models.Program> ?? Enumerable.Empty<OBE.Models.Program>())
+        .OrderBy(p => p.Code).ToList();
+    var courseLinks = ViewBag.CourseLinks as IEnumerable<int[]> ?? Enumerable.Empty<int[]>();
+    var cloCounts = ViewBag.CloCounts as IDictionary<int, int> ?? new Dictionary<int, int>();
+    var linksByCourse = courseLinks.GroupBy(l => l[0]).ToDictionary(g => g.Key, g => g.Select(l => l[1]).ToList());
+    string ProgramLabel(OBE.Models.Program p) =>
+        p.Code + " — " + (Html.IsArabicUi() ? (string.IsNullOrWhiteSpace(p.NameAr) ? p.NameEn : p.NameAr) : (string.IsNullOrWhiteSpace(p.NameEn) ? p.NameAr : p.NameEn));
 }
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f5f7fa; padding: 32px; }
-        .container { max-width: 1400px; margin: 0 auto; }
-        .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; }
-        .header-content h1 { font-size: 2rem; font-weight: 700; color: #1e293b; margin-bottom: 8px; }
-        .header-content p { font-size: 1rem; color: #64748b; }
-        .btn-add { background: #2563eb; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.2s; }
-        .btn-add:hover { background: #1d4ed8; }
-        .filter-section { background: white; border-radius: 12px; padding: 24px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
-        .filter-label { font-size: 0.9rem; font-weight: 600; color: #1e293b; margin-bottom: 12px; display: block; }
-        .filter-select { width: 100%; max-width: 400px; padding: 12px 16px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 1rem; background: white; cursor: pointer; }
-        .table-container { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
-        table { width: 100%; border-collapse: collapse; }
-        thead { background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
-        th { padding: 16px 20px; text-align: left; font-size: 0.85rem; font-weight: 600; color: #475569; text-transform: uppercase; }
-        td { padding: 20px; border-bottom: 1px solid #f1f5f9; color: #1e293b; font-size: 0.95rem; }
-        .course-code { font-family: 'Courier New', monospace; font-weight: 600; background: #f1f5f9; padding: 4px 8px; border-radius: 4px; }
-        .program-badge { display: inline-block; padding: 6px 12px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; background: #dbeafe; color: #1e40af; }
-        
-        /* ============== [تعديل 1: إضافة ألوان النجاح والرسوب] ============== */
-        .mark-success { background-color: #dcfce7 !important; color: #166534 !important; } /* أخضر */
-        .mark-fail { background-color: #fee2e2 !important; color: #991b1b !important; }   /* أحمر */
-        /* ================================================================ */
 
-        .actions { display: flex; gap: 8px; }
-        .btn-icon { width: 36px; height: 36px; border: none; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; }
-        .btn-edit { background: #f1f5f9; color: #475569; }
-        .btn-delete { background: #fef2f2; color: #dc2626; }
-        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 1000; justify-content: center; align-items: center; }
-        .modal.active { display: flex; }
-        .modal-content { background: white; border-radius: 16px; max-width: 700px; width: 100%; padding: 24px; animation: slideUp 0.3s ease-out; }
-        @@keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
-        .form-group { margin-bottom: 24px; }
-        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; }
-        .form-group input, .form-group select { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; }
-        .modal-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
-        .btn-primary { background: #2563eb; color: white; padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; }
-        .btn-secondary { background: white; border: 1px solid #e2e8f0; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
-        .required { color: #dc2626; margin-left: 4px; }
-    </style>
-    <div class="container">
-        <div class="page-header">
-            <div class="header-content">
-                <h1>Courses</h1>
-                <p>Manage courses across different programs</p>
+@if (canManage)
+{
+    @section PageActions {
+        <button type="button" class="ui-btn ui-btn--primary" onclick="openModal('add')">
+            @Html.Icon("plus")<span>@Html.T("Add course", "إضافة مقرر")</span>
+        </button>
+    }
+}
+
+<section class="ui-card ui-datagrid" aria-label="@Html.T("Courses list", "قائمة المقررات")">
+    <div class="ui-datagrid__toolbar" role="search" aria-label="@Html.T("Find courses", "البحث عن المقررات")">
+        <div class="ui-datagrid__field ui-datagrid__field--search">
+            <label class="ui-datagrid__label" for="searchInput">@Html.T("Search", "بحث")</label>
+            <div class="ui-input-group">
+                @Html.Icon("search")
+                <input class="ui-input" type="search" id="searchInput" placeholder="@Html.T("Course code or name", "رمز المقرر أو اسمه")" autocomplete="off">
             </div>
-            @if (canManage)
-            {
-                <button class="btn-add" onclick="openModal('add')">
-                    <span>+</span> <span>Add New Course</span>
-                </button>
-            }
         </div>
-
-        <div class="filter-section">
-            <label class="filter-label">Select Program</label>
-            <select class="filter-select" id="programFilter" onchange="filterByProgram()">
-                <option value="all">All Programs</option>
-                <option value="shared">Shared / Common Courses</option>
-                @if (ViewBag.Programs != null)
+        <div class="ui-datagrid__field">
+            <label class="ui-datagrid__label" for="programFilter">@Html.T("Program", "البرنامج")</label>
+            <select class="ui-select" id="programFilter">
+                <option value="">@Html.T("All programs", "جميع البرامج")</option>
+                @foreach (var prog in programs)
                 {
-                    foreach (var prog in ViewBag.Programs)
-                    {
-                        <option value="@prog.Id">@prog.NameEn</option>
-                    }
+                    <option value="@prog.Id">@ProgramLabel(prog)</option>
                 }
             </select>
         </div>
-
-        <div class="table-container">
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Code</th>
-                        <th>Program</th> <th>Name (English)</th>
-                        <th>Name (Arabic)</th>
-                        <th>Mark</th>
-                        <th>Created At</th>
-                        @if (canManage)
-                        {
-                            <th>Actions</th>
-                        }
-                    </tr>
-                </thead>
-                <tbody id="coursesTableBody">
-                    </tbody>
-            </table>
+        <div class="ui-datagrid__field">
+            <label class="ui-datagrid__label" for="classificationFilter">@Html.T("Classification", "التصنيف")</label>
+            <select class="ui-select" id="classificationFilter">
+                <option value="">@Html.T("All classifications", "جميع التصنيفات")</option>
+                <option value="ProgramSpecific">@Html.T("Program-specific", "خاص ببرنامج")</option>
+                <option value="Shared">@Html.T("Shared", "مشترك")</option>
+                <option value="Unassigned">@Html.T("Unassigned", "غير مُسند")</option>
+            </select>
+        </div>
+        @* Shown only in list mode, where the column headers (and their sort buttons) are hidden. *@
+        <div class="ui-datagrid__field ui-datagrid__field--sort">
+            <label class="ui-datagrid__label" for="sortSelect">@Html.T("Sort by", "الترتيب حسب")</label>
+            <select class="ui-select" id="sortSelect">
+                <option value="code:ascending">@Html.T("Code (A–Z)", "الرمز (تصاعدي)")</option>
+                <option value="code:descending">@Html.T("Code (Z–A)", "الرمز (تنازلي)")</option>
+                <option value="name:ascending">@Html.T("Course name (A–Z)", "اسم المقرر (أ–ي)")</option>
+                <option value="name:descending">@Html.T("Course name (Z–A)", "اسم المقرر (ي–أ)")</option>
+                <option value="classification:ascending">@Html.T("Classification", "التصنيف")</option>
+                <option value="clos:descending">@Html.T("Most CLOs first", "الأكثر مخرجات أولًا")</option>
+                <option value="clos:ascending">@Html.T("Fewest CLOs first", "الأقل مخرجات أولًا")</option>
+                <option value="mark:descending">@Html.T("Highest mark first", "الأعلى علامة أولًا")</option>
+                <option value="mark:ascending">@Html.T("Lowest mark first", "الأدنى علامة أولًا")</option>
+            </select>
+        </div>
+        <div class="ui-datagrid__summary">
+            <span id="courseCount" aria-live="polite"></span>
+            <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" id="clearFiltersBtn" hidden>
+                @Html.Icon("x")<span>@Html.T("Clear filters", "مسح عوامل التصفية")</span>
+            </button>
         </div>
     </div>
+    <div class="ui-table-wrap">
+        <table class="ui-table ui-datagrid__table" id="coursesTable">
+            <caption class="ui-visually-hidden">@Html.T("Courses", "المقررات")</caption>
+            <thead>
+                <tr>
+                    <th scope="col" data-col="code" data-sort-key="code">@Html.T("Code", "الرمز")</th>
+                    <th scope="col" data-col="name" data-sort-key="name">@Html.T("Course", "المقرر")</th>
+                    <th scope="col" data-col="programs">@Html.T("Programs", "البرامج")</th>
+                    <th scope="col" data-col="classification" data-sort-key="classification">@Html.T("Classification", "التصنيف")</th>
+                    <th scope="col" data-col="clos" class="ui-table__num" data-sort-key="clos">CLOs</th>
+                    <th scope="col" data-col="mark" class="ui-table__num" data-sort-key="mark">@Html.T("Mark", "العلامة")</th>
+                    @if (canManage)
+                    {
+                        <th scope="col" class="ui-table__actions"><span class="ui-visually-hidden">@Html.T("Actions", "الإجراءات")</span></th>
+                    }
+                </tr>
+            </thead>
+            <tbody id="coursesTableBody"></tbody>
+        </table>
+    </div>
+    <div class="ui-pagination" id="coursePagination" hidden></div>
+</section>
 
-    <div class="modal" id="courseModal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 id="modalTitle">Add New Course</h2>
-                <button class="btn-close" onclick="closeModal()">×</button>
+@if (canManage)
+{
+    <dialog class="ui-dialog" id="courseModal" aria-labelledby="modalTitle" data-ui-dirty-guard>
+        <form id="courseForm" novalidate>
+            <div class="ui-dialog__header">
+                <h2 class="ui-dialog__title" id="modalTitle">@Html.T("Add course", "إضافة مقرر")</h2>
+                <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-ui-dialog-close aria-label="@Html.T("Close", "إغلاق")">@Html.Icon("x")</button>
             </div>
-            <div class="modal-body">
-                <form id="courseForm">
-                    <div class="form-group">
-                        <label>Program</label>
-                        <select id="programId">
-                            <option value="">Shared / Common Course (No Program)</option>
-                            @if (ViewBag.Programs != null)
+            <div class="ui-dialog__body">
+                <div class="ui-alert ui-alert--danger" data-form-alert role="alert" hidden>
+                    @Html.Icon("circle-x", "md")
+                    <div class="ui-alert__body"></div>
+                </div>
+                <input type="hidden" id="courseId">
+
+                <div class="ui-form-grid">
+                    <div class="ui-field">
+                        <label class="ui-label" for="Code">@Html.T("Course code", "رمز المقرر")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                        <input class="ui-input" type="text" id="Code" dir="ltr" required maxlength="50" aria-describedby="Code-error">
+                        <p class="ui-error" id="Code-error" hidden></p>
+                    </div>
+                    <div class="ui-field">
+                        <label class="ui-label" for="Mark">@Html.T("Mark", "العلامة")<span class="ui-label__optional">@Html.T("Optional", "اختياري")</span></label>
+                        <input class="ui-input" type="number" id="Mark" step="0.01" dir="ltr" aria-describedby="Mark-hint Mark-error">
+                        <p class="ui-hint" id="Mark-hint">@Html.T("Leave empty if there is no official mark. Up to 2 decimal places.", "اتركها فارغة إذا لم تتوفر علامة رسمية. حتى منزلتين عشريتين.")</p>
+                        <p class="ui-error" id="Mark-error" hidden></p>
+                    </div>
+                    <div class="ui-field">
+                        <label class="ui-label" for="NameEn">@Html.T("Name (English)", "الاسم (بالإنجليزية)")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                        <input class="ui-input" type="text" id="NameEn" lang="en" dir="ltr" required maxlength="255" aria-describedby="NameEn-error">
+                        <p class="ui-error" id="NameEn-error" hidden></p>
+                    </div>
+                    <div class="ui-field">
+                        <label class="ui-label" for="NameAr">@Html.T("Name (Arabic)", "الاسم (بالعربية)")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                        <input class="ui-input" type="text" id="NameAr" lang="ar" dir="rtl" required maxlength="255" aria-describedby="NameAr-error">
+                        <p class="ui-error" id="NameAr-error" hidden></p>
+                    </div>
+                    <div class="ui-field ui-field--full">
+                        <label class="ui-label" for="programId">@Html.T("Program", "البرنامج")</label>
+                        <select class="ui-select" id="programId" aria-describedby="programId-hint">
+                            <option value="">@Html.T("No single program (unassigned or shared)", "بدون برنامج واحد (غير مُسند أو مشترك)")</option>
+                            @foreach (var prog in programs)
                             {
-                                foreach (var prog in ViewBag.Programs)
-                                {
-                                    <option value="@prog.Id">@prog.NameEn</option>
-                                }
+                                <option value="@prog.Id">@ProgramLabel(prog)</option>
                             }
                         </select>
+                        <p class="ui-hint" id="programId-hint">@Html.T("To link a course to several programs, use Program links in the course list.", "لربط المقرر بعدة برامج استخدم «روابط البرامج» من قائمة المقررات.")</p>
                     </div>
-
-                    <div class="form-group">
-                        <label>Course Code <span class="required">*</span></label>
-                        <input type="text" id="Code" placeholder="e.g., CS-101" required maxlength="50">
-                    </div>
-
-                    <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-                        <div class="form-group">
-                            <label>Name (English) <span class="required">*</span></label>
-                            <input type="text" id="NameEn" placeholder="Course name in English" required maxlength="255">
-                        </div>
-                        <div class="form-group">
-                            <label>Name (Arabic) <span class="required">*</span></label>
-                            <input type="text" id="NameAr" placeholder="اسم المقرر بالعربية" required dir="rtl" maxlength="255">
-                        </div>
-                        <div class="form-group">
-                            <label>Mark (optional: leave empty if no official mark)</label>
-                            <input type="number" id="Mark" step="0.01">
-                        </div>
-                    </div>
-
-                    <input type="hidden" id="courseId">
-                </form>
+                </div>
             </div>
-            <div class="modal-footer">
-                <button class="btn-secondary" onclick="closeModal()">Cancel</button>
-                <button class="btn-primary" onclick="saveCourse()">Save Course</button>
+            <div class="ui-dialog__footer">
+                <button type="button" class="ui-btn ui-btn--secondary" data-ui-dialog-close>@Html.T("Cancel", "إلغاء")</button>
+                <button type="submit" class="ui-btn ui-btn--primary" id="saveCourseBtn">@Html.T("Save course", "حفظ المقرر")</button>
             </div>
+        </form>
+    </dialog>
+
+    <dialog class="ui-dialog" id="linksModal" aria-labelledby="linksTitle">
+        <div class="ui-dialog__header">
+            <div>
+                <h2 class="ui-dialog__title" id="linksTitle">@Html.T("Program links", "روابط البرامج")</h2>
+                <p class="ui-dialog__note" id="linksSubtitle" dir="auto"></p>
+            </div>
+            <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-ui-dialog-close aria-label="@Html.T("Close", "إغلاق")">@Html.Icon("x")</button>
         </div>
-    </div>
+        <div class="ui-dialog__body">
+            <div class="ui-alert ui-alert--danger" data-form-alert role="alert" hidden>
+                @Html.Icon("circle-x", "md")
+                <div class="ui-alert__body"></div>
+            </div>
+            <div id="linksStatus" aria-live="polite"></div>
+            <h3 class="ui-dialog__section-title">@Html.T("Linked programs", "البرامج المرتبطة")</h3>
+            <div id="linksList"></div>
+            <form class="ui-inline-form" id="linkForm" novalidate>
+                <div class="ui-field">
+                    <label class="ui-label" for="linkProgramSelect">@Html.T("Link another program", "ربط برنامج آخر")</label>
+                    <select class="ui-select" id="linkProgramSelect"></select>
+                </div>
+                <button type="submit" class="ui-btn ui-btn--secondary" id="linkProgramBtn">@Html.Icon("link-2")<span>@Html.T("Link", "ربط")</span></button>
+            </form>
+            <p class="ui-hint">@Html.T("Removing a link never deletes the course. The server refuses changes that would break CLOs or CLO–PLO mappings.", "إزالة الربط لا تحذف المقرر أبدًا. يرفض الخادم التغييرات التي تخل بمخرجات المقرر أو ربطها بمخرجات البرامج.")</p>
+        </div>
+        <div class="ui-dialog__footer">
+            <button type="button" class="ui-btn ui-btn--primary" data-ui-dialog-close>@Html.T("Done", "تم")</button>
+        </div>
+    </dialog>
+}
 
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script>
-        // ==========================================
-        // 1. Data Initialization (تهيئة البيانات)
-        // ==========================================
-        var allPrograms = @Html.Raw(Json.Serialize(ViewBag.Programs != null 
-            ? ((IEnumerable<dynamic>)ViewBag.Programs).Select(p => new { id = p.Id, name = p.NameEn }) 
-            : new List<object>()));
+@section Scripts {
+<script>
+    // 1. Data from the server
+    const allPrograms = @Html.Raw(Json.Serialize(programs.Select(p => new { id = p.Id, code = p.Code, nameEn = p.NameEn, nameAr = p.NameAr })));
+    const courses = @Html.Raw(Json.Serialize(Model.Select(x => new {
+        id = x.Id,
+        programId = x.ProgramId,
+        code = x.Code,
+        nameEn = x.NameEn,
+        nameAr = x.NameAr,
+        mark = x.Mark,
+        createdAt = x.CreatedAt,
+        updatedAt = x.UpdatedAt,
+        links = linksByCourse.TryGetValue(x.Id, out var l) ? l : new List<int>(),
+        clos = cloCounts.TryGetValue(x.Id, out var n) ? n : 0
+    })));
+    const canManage = @Json.Serialize(canManage); // Phase 3: UI only, the server enforces AdminOnly
 
-        var courses = @Html.Raw(Json.Serialize(Model.Select(x => new {
-            id = x.Id,
-            programId = x.ProgramId, 
-            code = x.Code,
-            nameEn = x.NameEn,      
-            nameAr = x.NameAr,   
-            mark = x.Mark,
-            createdAt = x.CreatedAt,
-            updatedAt = x.UpdatedAt
-        })));
+    let modalMode = 'add';
+    let table;
 
-        const canManage = @Json.Serialize(canManage); // Phase 3: UI only, the server enforces AdminOnly
-        var filteredCourses = [...courses];
-        var currentEditIndex = -1;
-        var modalMode = 'add';
-        
-        // ==========================================
-        // 2. Initialization
-        // ==========================================
-        $(document).ready(function() {
-            renderTable(); 
+    // variant: badge style (links dialog); tone: row status style (list).
+    const CLASS = {
+        Unassigned: { en: 'Unassigned', ar: 'غير مُسند', variant: 'warning', tone: 'warning' },
+        ProgramSpecific: { en: 'Program-specific', ar: 'خاص ببرنامج', variant: 'brand', tone: 'neutral' },
+        Shared: { en: 'Shared', ar: 'مشترك', variant: 'info', tone: 'accent' }
+    };
+    // Classification from the number of program links (0 / 1 / 2+), as on the server.
+    function classificationOf(course) {
+        const n = course.links.length;
+        return n === 0 ? 'Unassigned' : (n === 1 ? 'ProgramSpecific' : 'Shared');
+    }
+    function programById(id) { return allPrograms.find(p => p.id === id); }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        table = OBE.ui.createDataTable({
+            table: document.getElementById('coursesTable'),
+            tbody: document.getElementById('coursesTableBody'),
+            pagination: document.getElementById('coursePagination'),
+            count: document.getElementById('courseCount'),
+            search: document.getElementById('searchInput'),
+            searchText: c => [c.id, c.code, c.nameEn, c.nameAr].join(' '),
+            filters: [
+                { el: document.getElementById('programFilter'), test: (c, v) => c.links.includes(Number(v)) },
+                { el: document.getElementById('classificationFilter'), test: (c, v) => classificationOf(c) === v }
+            ],
+            sorters: {
+                code: c => c.code, name: c => localName(c.nameEn, c.nameAr),
+                classification: c => classificationOf(c), clos: c => c.clos,
+                mark: c => c.mark == null ? -1 : Number(c.mark)
+            },
+            defaultSort: { key: 'code', dir: 'ascending' },
+            onSortChange: syncSortSelect,
+            countText: (shown, total) => shown === total
+                ? uiText(`${total} ${enPlural(total, 'course', 'courses')}`, `${total} مقرر`)
+                : uiText(`${shown} of ${total} ${enPlural(total, 'course', 'courses')}`, `${shown} من ${total} مقرر`),
+            renderRow,
+            empty: () => OBE.ui.emptyState({
+                icon: 'book-open',
+                title: uiText('No courses yet', 'لا توجد مقررات بعد'),
+                action: canManage ? { label: uiText('Add course', 'إضافة مقرر'), icon: 'plus', onClick: () => openModal('add') } : null
+            }),
+            noResults: () => OBE.ui.emptyState({
+                icon: 'search',
+                title: uiText('No matching courses', 'لا توجد مقررات مطابقة'),
+                text: uiText('Try a different search or filter.', 'جرّب بحثًا أو تصفية مختلفة.'),
+                action: { label: uiText('Clear filters', 'مسح عوامل التصفية'), onClick: clearFilters }
+            })
+        });
+        table.setItems(courses);
+
+        // Sort control for list mode (headers hidden); stays in step with the header sort buttons.
+        const sortSelect = document.getElementById('sortSelect');
+        sortSelect.addEventListener('change', () => {
+            const [key, dir] = sortSelect.value.split(':');
+            table.setSort(key, dir);
         });
 
-        // ==========================================
-        // 3. Render Functions (دوال العرض)
-        // ==========================================
-        function filterByProgram() {
-            const selectedProgram = document.getElementById('programFilter').value;
-            if (selectedProgram === 'all') {
-                filteredCourses = [...courses];
-            } else if (selectedProgram === 'shared') {
-                filteredCourses = courses.filter(course => course.programId == null);
-            } else {
-                filteredCourses = courses.filter(course => course.programId == selectedProgram);
+        // "Clear filters" appears only while a search or filter is applied.
+        const clearBtn = document.getElementById('clearFiltersBtn');
+        const updateClear = () => { clearBtn.hidden = !table.isFiltered(); };
+        document.getElementById('searchInput').addEventListener('input', updateClear);
+        ['programFilter', 'classificationFilter'].forEach(id => document.getElementById(id).addEventListener('change', updateClear));
+        clearBtn.addEventListener('click', clearFilters);
+
+        const form = document.getElementById('courseForm');
+        if (form) form.addEventListener('submit', (e) => { e.preventDefault(); saveCourse(); });
+        const linkForm = document.getElementById('linkForm');
+        if (linkForm) linkForm.addEventListener('submit', (e) => { e.preventDefault(); linkProgram(); });
+        const linksModal = document.getElementById('linksModal');
+        if (linksModal) linksModal.addEventListener('close', () => {
+            if (linksChanged) {
+                OBE.ui.flash({ type: 'success', title: uiText('Program links updated', 'تم تحديث روابط البرامج') });
+                window.location.reload();
             }
-            renderTable();
-        }
+        });
+    });
 
-        function renderTable() {
-            const tbody = document.getElementById('coursesTableBody');
-            tbody.innerHTML = '';
+    function syncSortSelect(key, dir) {
+        const select = document.getElementById('sortSelect');
+        const value = `${key}:${dir}`;
+        if ([...select.options].some(o => o.value === value)) select.value = value;
+    }
 
-            if (filteredCourses.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="${canManage ? 8 : 7}" style="text-align:center; padding:20px;">No Courses Found</td></tr>`;
-                return;
-            }
+    function clearFilters() {
+        table.resetFilters();
+        document.getElementById('clearFiltersBtn').hidden = true;
+    }
 
-            filteredCourses.forEach((course, index) => {
-                const progObj = allPrograms.find(p => p.id === course.programId);
-                const programName = progObj ? progObj.name : (course.programId == null ? 'Shared / Common Course' : 'Unknown Program');
-                const dateStr = course.createdAt ? new Date(course.createdAt).toLocaleDateString() : '-';
+    function cell(col, className) {
+        const td = document.createElement('td');
+        td.dataset.col = col;
+        if (className) td.className = className;
+        return td;
+    }
 
-                // ============== [تعديل 2: منطق الألوان] ==============
-                // نقوم بتحويل العلامة لرقم
-                let markVal = parseFloat(course.mark);
-                let markClass = "program-badge"; // الكلاس الافتراضي (أزرق)
-                
-                // إذا كانت القيمة رقم صحيح
-                if (!isNaN(markVal)) {
-                    if (markVal < 50) {
-                        markClass += " mark-fail";    // إضافة كلاس اللون الأحمر
-                    } else {
-                        markClass += " mark-success"; // إضافة كلاس اللون الأخضر
-                    }
+    function renderRow(course) {
+        // OBE-06: rows are built with DOM APIs (textContent), never innerHTML.
+        const tr = document.createElement('tr');
+
+        // Code: plain monospace text (programs use outlined tags, so the two never look alike).
+        const codeTd = cell('code');
+        const code = document.createElement('span');
+        code.className = 'ui-datagrid__code';
+        code.textContent = course.code ?? '';
+        codeTd.appendChild(code);
+
+        const nameTd = nameCell(course.nameEn, course.nameAr);
+        nameTd.dataset.col = 'name';
+
+        const programsTd = cell('programs');
+        if (course.links.length === 0) {
+            programsTd.appendChild(textCell('').firstChild);
+        } else {
+            const list = document.createElement('div');
+            list.className = 'ui-chip-list';
+            course.links.forEach(id => {
+                const p = programById(id);
+                const tag = document.createElement('span');
+                tag.className = 'ui-tag';
+                tag.textContent = p ? p.code : '#' + id;
+                if (p) {
+                    const full = localName(p.nameEn, p.nameAr);
+                    tag.title = full;
+                    // The full program name for screen readers (the tag shows the code only).
+                    const sr = document.createElement('span');
+                    sr.className = 'ui-visually-hidden';
+                    sr.textContent = ' (' + full + ')';
+                    tag.appendChild(sr);
                 }
-                // ====================================================
-
-                // OBE-06: build the row with DOM APIs (textContent) instead of innerHTML.
-                const tr = document.createElement('tr');
-                tr.append(
-                    safeCell(course.id, { spanClass: 'course-id' }),
-                    safeCell(course.code, { spanClass: 'course-code' }),
-                    safeCell(programName, { spanClass: 'program-badge' }),
-                    safeCell(course.nameEn),
-                    safeCell(course.nameAr, { dir: 'rtl' }),
-                    // MK8: no official mark is shown as "—" (no colour), never as 0.
-                    course.mark == null ? safeCell('—') : safeCell(course.mark, { spanClass: markClass }),
-                    safeCell(dateStr, { tdClass: 'date-text' })
-                );
-                if (canManage) {
-                    tr.append(actionsCell('actions', [
-                        actionButton('btn-icon btn-edit', '✏️', 'Edit', () => openModal('edit', index)),
-                        actionButton('btn-icon btn-delete', '🗑️', 'Delete', () => deleteCourse(course.id))
-                    ]));
-                }
-                tbody.appendChild(tr);
+                list.appendChild(tag);
             });
+            programsTd.appendChild(list);
         }
 
-        // ==========================================
-        // 4. Modal Functions
-        // ==========================================
-        function openModal(mode, index = -1) {
-            modalMode = mode;
-            const modal = document.getElementById('courseModal');
-            const modalTitle = document.getElementById('modalTitle');
+        // Classification: text with a small dot; only "Unassigned" (needs action) uses a semantic colour.
+        const kind = CLASS[classificationOf(course)];
+        const classTd = cell('classification');
+        const status = document.createElement('span');
+        status.className = 'ui-status ui-status--' + kind.tone;
+        const dot = document.createElement('span');
+        dot.className = 'ui-status__dot';
+        dot.setAttribute('aria-hidden', 'true');
+        status.append(dot, document.createTextNode(uiText(kind.en, kind.ar)));
+        classTd.appendChild(status);
 
-            if (mode === 'add') {
-                modalTitle.textContent = 'Add New Course';
-                document.getElementById('courseForm').reset();
-                document.getElementById('courseId').value = '';
+        const closTd = cell('clos', 'ui-table__num' + (course.clos === 0 ? ' ui-datagrid__muted' : ''));
+        closTd.textContent = course.clos;
+
+        // MK8: no official mark is shown as "—", never as 0.
+        const markTd = textCell(course.mark == null ? '' : course.mark, 'ui-table__num');
+        markTd.dataset.col = 'mark';
+
+        tr.append(codeTd, nameTd, programsTd, classTd, closTd, markTd);
+        if (canManage) {
+            const c = course.code ?? '';
+            tr.append(rowActions([
+                { icon: 'pencil', label: uiText('Edit course ', 'تعديل المقرر ') + c, tooltip: uiText('Edit course', 'تعديل المقرر'), onClick: () => openModal('edit', course.id) },
+                { icon: 'link-2', label: uiText('Program links for ', 'روابط البرامج للمقرر ') + c, tooltip: uiText('Program links', 'روابط البرامج'), onClick: () => openLinks(course.id) },
+                { icon: 'trash-2', danger: true, separated: true, label: uiText('Delete course ', 'حذف المقرر ') + c, tooltip: uiText('Delete course', 'حذف المقرر'), onClick: () => deleteCourse(course.id) }
+            ]));
+        }
+        return tr;
+    }
+
+    // 2. Add / edit dialog
+    function openModal(mode, id = null) {
+        modalMode = mode;
+        const modal = document.getElementById('courseModal');
+        document.getElementById('courseForm').reset();
+        OBE.form.clear(modal);
+        if (mode === 'add') {
+            document.getElementById('modalTitle').textContent = uiText('Add course', 'إضافة مقرر');
+            document.getElementById('courseId').value = '';
+        } else {
+            document.getElementById('modalTitle').textContent = uiText('Edit course', 'تعديل المقرر');
+            const course = courses.find(c => c.id === id);
+            if (!course) return;
+            document.getElementById('courseId').value = course.id;
+            document.getElementById('programId').value = course.programId == null ? '' : course.programId;
+            document.getElementById('Code').value = course.code ?? '';
+            document.getElementById('NameEn').value = course.nameEn ?? '';
+            document.getElementById('NameAr').value = course.nameAr ?? '';
+            document.getElementById('Mark').value = course.mark == null ? '' : course.mark;
+        }
+        OBE.ui.openDialog(modal);
+    }
+
+    function closeModal() {
+        OBE.ui.closeDialog('courseModal');
+    }
+
+    // 3. Save. Same request and rules as before: programId omitted when empty, Mark omitted when empty (MK8),
+    //    non-numeric marks rejected (badInput) and at most 2 decimal places (OBE-19).
+    async function saveCourse() {
+        const modal = document.getElementById('courseModal');
+        OBE.form.clear(modal);
+        const programId = document.getElementById('programId').value;
+        const id = document.getElementById('courseId').value;
+        const codeEl = document.getElementById('Code');
+        const nameEnEl = document.getElementById('NameEn');
+        const nameArEl = document.getElementById('NameAr');
+        const markInput = document.getElementById('Mark');
+        const mark = markInput.value;
+
+        const required = uiText('This field is required.', 'هذا الحقل مطلوب.');
+        let valid = true;
+        [codeEl, nameEnEl, nameArEl].forEach(f => { if (!f.value) { OBE.form.invalid(f, required); valid = false; } });
+
+        const invalidMarkText = uiText(
+            'Enter a valid mark (at most 2 decimal places), or leave it empty if no official mark is available.',
+            'يرجى إدخال علامة صحيحة (بحد أقصى منزلتين عشريتين)، أو تركها فارغة إذا لم تتوفر علامة رسمية.');
+        const hasMark = mark.trim() !== '';
+        const markNum = Number(mark);
+        if (markInput.validity.badInput || (hasMark && (isNaN(markNum) || Math.round(markNum * 100) / 100 !== markNum))) {
+            OBE.form.invalid(markInput, invalidMarkText);
+            valid = false;
+        }
+        if (!valid) { OBE.form.focusFirstInvalid(modal); return; }
+
+        const formData = new FormData();
+        // An empty program selection is sent as no program (ProgramId = null).
+        if (programId !== '') {
+            formData.append('programId', programId);
+        }
+        formData.append('Code', codeEl.value);
+        if (hasMark) {
+            formData.append('Mark', mark);
+        }
+        formData.append('NameEn', nameEnEl.value);
+        formData.append('NameAr', nameArEl.value);
+        if (modalMode === 'edit') {
+            formData.append('id', id);
+        }
+
+        await saveRecord({
+            url: modalMode === 'add' ? '/Course/CreateCourse' : '/Course/EditCourse',
+            formData,
+            dialog: modal,
+            button: document.getElementById('saveCourseBtn'),
+            successTitle: modalMode === 'add' ? uiText('Course added', 'تمت إضافة المقرر') : uiText('Course updated', 'تم تحديث المقرر')
+        });
+    }
+
+    // 4. Delete
+    async function deleteCourse(id) {
+        const course = courses.find(c => c.id === id);
+        const name = course ? `${course.code ?? ''} · ${localName(course.nameEn, course.nameAr)}` : '';
+        await deleteRecord({
+            url: '/Course/DeleteCourse',
+            id,
+            title: uiText('Delete course?', 'حذف المقرر؟'),
+            message: uiText(`${name} will be permanently deleted. A course that is still linked to a program cannot be deleted; remove its program links first.`,
+                            `سيُحذف ${name} نهائيًا. لا يمكن حذف مقرر ما زال مرتبطًا ببرنامج؛ أزل روابط البرامج أولًا.`),
+            successTitle: uiText('Course deleted', 'تم حذف المقرر')
+        });
+    }
+
+    // 5. Program links (existing AdminOnly endpoints: GetCourseLinks, LinkProgram, UnlinkProgram)
+    let linksCourseId = null;
+    let linksChanged = false;
+
+    async function openLinks(courseId) {
+        const modal = document.getElementById('linksModal');
+        const course = courses.find(c => c.id === courseId);
+        linksCourseId = courseId;
+        linksChanged = false;
+        OBE.form.clear(modal);
+        document.getElementById('linksSubtitle').textContent = course ? `${course.code ?? ''} · ${localName(course.nameEn, course.nameAr)}` : '';
+        document.getElementById('linksList').replaceChildren(OBE.ui.loading());
+        document.getElementById('linkForm').hidden = true;
+        OBE.ui.openDialog(modal, { initialFocus: '.ui-dialog__footer .ui-btn' });
+        await loadLinks();
+    }
+
+    async function loadLinks() {
+        const modal = document.getElementById('linksModal');
+        try {
+            const response = await fetch('/ProgramCourse/GetCourseLinks?courseId=' + encodeURIComponent(linksCourseId), {
+                headers: { 'RequestVerificationToken': getAntiForgeryToken() }
+            });
+            if (!response.ok) {
+                document.getElementById('linksList').replaceChildren();
+                await showRequestErrorIn(modal, response, uiText('Could not load links', 'تعذر تحميل الروابط'));
+                return;
+            }
+            renderLinks(await response.json());
+        } catch (error) {
+            console.error('Error:', error);
+            document.getElementById('linksList').replaceChildren();
+            showConnectionFailed(modal);
+        }
+    }
+
+    function renderLinks(data) {
+        const list = document.getElementById('linksList');
+        const links = Array.isArray(data.links) ? data.links : [];
+        const status = document.getElementById('linksStatus');
+        const kind = CLASS[data.classification] || CLASS[links.length === 0 ? 'Unassigned' : links.length === 1 ? 'ProgramSpecific' : 'Shared'];
+        status.replaceChildren(document.createTextNode(uiText('Classification: ', 'التصنيف: ')), badge(uiText(kind.en, kind.ar), kind.variant));
+
+        if (links.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'ui-hint';
+            empty.textContent = uiText('This course is not linked to any program.', 'هذا المقرر غير مرتبط بأي برنامج.');
+            list.replaceChildren(empty);
+        } else {
+            const ul = document.createElement('ul');
+            ul.className = 'ui-list';
+            links.forEach(link => {
+                const li = document.createElement('li');
+                li.className = 'ui-list__item';
+                const code = document.createElement('span');
+                code.className = 'ui-code';
+                code.textContent = link.programCode ?? '';
+                const main = document.createElement('span');
+                main.className = 'ui-list__main';
+                main.dir = 'auto';
+                main.textContent = localName(link.programNameEn, link.programNameAr);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'ui-btn ui-btn--ghost ui-btn--sm ui-btn--danger-ghost';
+                btn.append(obeIcon('unlink-2'), document.createTextNode(uiText('Remove', 'إزالة')));
+                btn.setAttribute('aria-label', uiText('Remove link to ', 'إزالة الربط مع ') + (link.programCode ?? ''));
+                btn.addEventListener('click', () => unlinkProgram(link.programId, link.programCode, btn));
+                li.append(code, main, btn);
+                ul.appendChild(li);
+            });
+            list.replaceChildren(ul);
+        }
+
+        const select = document.getElementById('linkProgramSelect');
+        const linkedIds = links.map(l => l.programId);
+        const available = allPrograms.filter(p => !linkedIds.includes(p.id));
+        select.replaceChildren(...available.map(p => {
+            const o = document.createElement('option');
+            o.value = p.id;
+            o.textContent = `${p.code ?? ''} — ${localName(p.nameEn, p.nameAr)}`;
+            return o;
+        }));
+        document.getElementById('linkForm').hidden = available.length === 0;
+    }
+
+    async function changeLink(url, programId, button) {
+        const modal = document.getElementById('linksModal');
+        OBE.form.clear(modal);
+        const formData = new FormData();
+        formData.append('courseId', linksCourseId);
+        formData.append('programId', programId);
+        OBE.ui.setBusy(button, true);
+        try {
+            const response = await postForm(url, formData);
+            if (response.ok) {
+                linksChanged = true;
+                let message = '';
+                try { message = (await response.json()).message || ''; } catch (e) { }
+                if (message) OBE.ui.toast({ type: 'success', message });
+                await loadLinks();
             } else {
-                modalTitle.textContent = 'Edit Course';
-                const course = filteredCourses[index]; 
-                
-                document.getElementById('courseId').value = course.id;
-                document.getElementById('programId').value = course.programId == null ? '' : course.programId;
-                document.getElementById('Code').value = course.code;
-                
-                document.getElementById('NameEn').value = course.nameEn;
-                document.getElementById('NameAr').value = course.nameAr
-                document.getElementById('Mark').value = course.mark == null ? '' : course.mark;
+                await showRequestErrorIn(modal, response, uiText('Could not change the link', 'تعذر تعديل الربط'));
             }
-            if(modal) modal.classList.add('active');
+        } catch (error) {
+            console.error('Error:', error);
+            showConnectionFailed(modal);
+        } finally {
+            if (document.contains(button)) OBE.ui.setBusy(button, false);
         }
+    }
 
-        function closeModal() {
-            const modal = document.getElementById('courseModal');
-            if(modal) modal.classList.remove('active');
-        }
+    function linkProgram() {
+        const select = document.getElementById('linkProgramSelect');
+        if (!select.value) return;
+        return changeLink('/ProgramCourse/LinkProgram', select.value, document.getElementById('linkProgramBtn'));
+    }
 
-        // ==========================================
-        // 5. Save Function
-        // ==========================================
-        async function saveCourse() {
-            const programId = document.getElementById('programId').value;
-            const id = document.getElementById('courseId').value;
-            const code = document.getElementById('Code').value;
-            const nameEn = document.getElementById('NameEn').value;
-            const nameAr = document.getElementById('NameAr').value;
-            const markInput = document.getElementById('Mark');
-            const mark = markInput.value;
-            if (!code || !nameEn || !nameAr) {
-                alert('Please fill in all required fields');
-                return;
-            }
-            // MK8: Mark is optional. An empty field means "no official mark" and is not sent, so the server stores NULL
-            // (never 0). type="number" returns '' for both empty and non-numeric input, so badInput tells them apart:
-            // non-numeric text is rejected, not treated as "no mark".
-            // OBE-19: a supplied mark has at most 2 decimal places, as the server requires (courses.mark is decimal(18, 2)).
-            const invalidMarkText = 'Please enter a valid mark (at most 2 decimal places), or leave it empty if no official mark is available / يرجى إدخال علامة صحيحة (بحد أقصى منزلتين عشريتين)، أو تركها فارغة إذا لم تتوفر علامة رسمية';
-            const hasMark = mark.trim() !== '';
-            if (markInput.validity.badInput) {
-                alert(invalidMarkText);
-                return;
-            }
-            const markNum = Number(mark);
-            if (hasMark && (isNaN(markNum) || Math.round(markNum * 100) / 100 !== markNum)) {
-                alert(invalidMarkText);
-                return;
-            }
-
-            const formData = new FormData();
-            // An empty program selection represents a shared course (ProgramId = null).
-            if (programId !== '') {
-                formData.append('programId', programId);
-            }
-            formData.append('Code', code);
-            if (hasMark) {
-                formData.append('Mark', mark);
-            }
-            formData.append('NameEn', nameEn);
-            formData.append('NameAr', nameAr);
-            
-
-            if (modalMode === 'edit') {
-                formData.append('id', id);
-            }
-
-            const url = modalMode === 'add' ? '/Course/CreateCourse' : '/Course/EditCourse';
-
-            try {
-                const response = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'RequestVerificationToken': getAntiForgeryToken() },
-                    body: formData
-                });
-
-                if (response.ok) {
-                    alert('Saved Successfully!');
-                    closeModal();
-                    window.location.reload();
-                } else {
-                    await showRequestError(response);
-                }
-            } catch (error) {
-                console.error('Error:', error);
-                alert('Connection Failed');
-            }
-        }
-
-        // ==========================================
-        // 6. Delete Function
-        // ==========================================
-        async function deleteCourse(id) {
-            if (confirm(`Are you sure you want to delete this course?`)) {
-                try {
-                    const formData = new FormData();
-                    formData.append('id', id);
-
-                    const response = await fetch('/Course/DeleteCourse', {
-                        method: 'POST',
-                        headers: { 'RequestVerificationToken': getAntiForgeryToken() },
-                        body: formData
-                    });
-
-                    if (response.ok) {
-                        alert('Deleted Successfully!');
-                        window.location.reload();
-                    } else {
-                        await showRequestError(response, 'Failed to delete');
-                    }
-                } catch (error) {
-                    console.error('Error:', error);
-                    alert('Error connecting to server');
-                }
-            }
-        }
-    </script>
+    async function unlinkProgram(programId, programCode, button) {
+        const confirmed = await OBE.ui.confirm({
+            title: uiText('Remove program link?', 'إزالة ربط البرنامج؟'),
+            message: uiText(`The course will no longer be linked to ${programCode ?? ''}. The course itself is not deleted.`,
+                            `لن يبقى المقرر مرتبطًا بـ ${programCode ?? ''}. لن يُحذف المقرر نفسه.`),
+            confirmLabel: uiText('Remove link', 'إزالة الربط'),
+            danger: true
+        });
+        if (!confirmed) return;
+        return changeLink('/ProgramCourse/UnlinkProgram', programId, button);
+    }
+</script>
+}

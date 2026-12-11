@@ -1,0 +1,290 @@
+/* =====================================================================
+   OBE design system — tokens
+   The single source of truth for color, type, spacing, borders, radii,
+   shadows and motion. Components never use raw values: they use these.
+   Load order: tokens.css → base.css → components.css → layout.css
+   ===================================================================== */
+
+/* ---------- Fonts (self-hosted, SIL OFL: wwwroot/lib/ibm-plex/OFL.txt) ---------- */
+@font-face {
+    font-family: "IBM Plex Sans";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../lib/ibm-plex/fonts/ibm-plex-sans-latin-400.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: "IBM Plex Sans";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../lib/ibm-plex/fonts/ibm-plex-sans-latin-500.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: "IBM Plex Sans";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../lib/ibm-plex/fonts/ibm-plex-sans-latin-600.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: "IBM Plex Sans Arabic";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../lib/ibm-plex/fonts/ibm-plex-sans-arabic-arabic-400.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+    font-family: "IBM Plex Sans Arabic";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../lib/ibm-plex/fonts/ibm-plex-sans-arabic-arabic-500.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+    font-family: "IBM Plex Sans Arabic";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../lib/ibm-plex/fonts/ibm-plex-sans-arabic-arabic-600.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+    font-family: "IBM Plex Mono";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../lib/ibm-plex/fonts/ibm-plex-mono-latin-500.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+    /* ---------- Palette (approved identity 2026-12-11; use the semantic aliases below in components) ----------
+       Primary dark #102F35 · Primary emerald #176B5B · Soft sage #E5F0EB · Background #F7F8F6
+       Surface #FFFFFF · Text #37434A · Border #DCE3E0. Raw scale names are kept so every existing use follows. */
+    --green-950: #0B242A;   /* deepest primary (overlays) */
+    --green-900: #102F35;   /* primary dark: sidebar, titles */
+    --green-800: #176B5B;   /* primary emerald: actions, selected */
+    --green-700: #125A4C;   /* emerald hover */
+    --green-600: #0E4A3F;   /* emerald pressed */
+    --green-200: #B9D6C9;
+    --green-100: #D3E6DD;
+    --green-50: #E5F0EB;    /* soft sage: subtle highlights, selected rows */
+
+    --teal-700: #176B5B;    /* accent = emerald (one accent hue only) */
+    --teal-600: #125A4C;
+    --teal-500: #6FC2AC;    /* indicator on the dark sidebar: 6.75:1 */
+    --teal-100: #C9E2D8;
+    --teal-50: #E5F0EB;
+
+    --neutral-0: #FFFFFF;
+    --neutral-25: #FAFBFA;
+    --neutral-50: #F7F8F6;  /* application background */
+    --neutral-100: #EFF3F1;
+    --neutral-200: #DCE3E0; /* borders */
+    --neutral-300: #C7D1CD;
+    --neutral-500: #7F8C87; /* control borders: 3.5:1 on white */
+    --neutral-550: #87938F;
+    --neutral-600: #5B686E; /* muted text: 5.75:1 on white, 5.4:1 on background */
+    --neutral-700: #4A565C; /* secondary text: 7.56:1 */
+    --neutral-800: #37434A; /* primary text: 10.17:1 */
+    --neutral-900: #102F35; /* strongest text (titles, figures): 14.19:1 */
+
+    /* ---------- Semantic color ---------- */
+    --color-canvas: var(--neutral-50);
+    --color-surface: var(--neutral-0);
+    --color-surface-subtle: var(--neutral-25);
+    --color-surface-sunken: var(--neutral-100);
+    --color-surface-hover: #F3F7F5;
+
+    --color-border: var(--neutral-200);
+    --color-border-strong: var(--neutral-300);
+    --color-border-control: var(--neutral-500);   /* 3.5:1 on white: WCAG non-text contrast */
+
+    --color-text: var(--neutral-800);             /* 10.17:1 */
+    --color-text-strong: var(--neutral-900);      /* titles, KPI figures */
+    --color-text-secondary: var(--neutral-700);   /*  7.56:1 */
+    --color-text-muted: var(--neutral-600);       /*  5.75:1 */
+    --color-text-disabled: var(--neutral-550);    /* disabled only */
+    --color-text-on-brand: #FFFFFF;
+
+    --color-brand: var(--green-800);              /* primary actions: white text 6.38:1 */
+    --color-brand-hover: var(--green-700);
+    --color-brand-active: var(--green-600);
+    --color-brand-subtle: var(--green-50);
+    --color-brand-subtle-hover: var(--green-100);
+
+    --color-accent: var(--teal-700);              /* links, focus, selection: 6.38:1 */
+    --color-accent-hover: var(--teal-600);
+    --color-accent-subtle: var(--teal-50);
+    --color-focus-ring: var(--teal-700);
+    --color-focus-halo: var(--teal-100);
+
+    --color-success: #1E6E46;                     /* 5.46:1 on its background */
+    --color-success-bg: #E7F3EC;
+    --color-success-border: #B9DCC8;
+    --color-warning: #8A5A00;                     /* 5.28:1 */
+    --color-warning-bg: #FBF1DC;
+    --color-warning-border: #EBD3A0;
+    --color-danger: #B42318;                      /* 5.74:1 */
+    --color-danger-hover: #9A1D14;
+    --color-danger-bg: #FCECEA;
+    --color-danger-border: #F2C3BE;
+    --color-info: #1F5FA8;                        /* accessible blue: 5.66:1 on its background */
+    --color-info-bg: #EAF1FA;
+    --color-info-border: #BCD2EE;
+
+    --color-sidebar-bg: var(--green-900);
+    --color-sidebar-text: #E6EEEB;                /* 12.02:1 */
+    --color-sidebar-muted: #9FB5B3;               /*  6.58:1 */
+    --color-sidebar-hover: rgba(255, 255, 255, 0.07);
+    --color-sidebar-active: var(--green-800);     /* white text 6.38:1 */
+    --color-sidebar-indicator: var(--teal-500);
+    --color-sidebar-divider: rgba(255, 255, 255, 0.09);
+
+    --color-backdrop: rgba(11, 36, 42, 0.45);
+
+    /* Data visualization. Categorical slots validated together (see components.css, Charts), in this order. */
+    --viz-cat-1: #0C7B60;   /* emerald family; validated with cat-2 and cat-3 on 2026-12-11 (CVD ΔE 12.1, normal 21.8) */
+    --viz-cat-2: #BE8628;
+    --viz-cat-3: #5F6AB4;
+    /* Earlier unvalidated categorical proposal, kept for reference only; do not use for new charts. */
+    --chart-1: #16463A;
+    --chart-2: #0E6B6B;
+    --chart-3: #8A7A3A;
+    --chart-4: #5B6E8C;
+    --chart-5: #A0603A;
+    --chart-6: #7A5A7E;
+    --chart-grid: #ECEAE4;
+    --seq-1: #E6F2F1;
+    --seq-2: #C3E2DD;
+    --seq-3: #93CBC3;
+    --seq-4: #5DAEA4;
+    --seq-5: #2F8C82;
+    --seq-6: #146B62;
+    --seq-7: #0B4A44;
+
+    /* ---------- Typography ---------- */
+    --font-latin: "IBM Plex Sans";
+    --font-arabic: "IBM Plex Sans Arabic";
+    --font-sans: var(--font-latin), var(--font-arabic), system-ui, "Segoe UI", Tahoma, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, Consolas, "Courier New", monospace;
+
+    --text-xs: 0.75rem;      /* 12px: badges, captions, table meta */
+    --text-sm: 0.8125rem;    /* 13px: table body, hints, sidebar */
+    --text-base: 0.875rem;   /* 14px: body, inputs, buttons */
+    --text-md: 1rem;         /* 16px: card, panel and dialog titles */
+    --text-lg: 1.25rem;      /* 20px: page title (H1) */
+    --text-xl: 1.5rem;       /* 24px: KPI values */
+    --text-2xl: 1.75rem;     /* 28px: sign-in product name only */
+
+    --leading-xs: 1rem;
+    --leading-sm: 1.25rem;
+    --leading-base: 1.375rem;
+    --leading-md: 1.5rem;
+    --leading-lg: 1.75rem;
+    --leading-xl: 2rem;
+
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+
+    /* ---------- Spacing (4px grid) ---------- */
+    --space-0: 0;
+    --space-1: 0.25rem;  /*  4 */
+    --space-2: 0.5rem;   /*  8 */
+    --space-3: 0.75rem;  /* 12 */
+    --space-4: 1rem;     /* 16 */
+    --space-5: 1.25rem;  /* 20 */
+    --space-6: 1.5rem;   /* 24 */
+    --space-8: 2rem;     /* 32 */
+    --space-10: 2.5rem;  /* 40 */
+    --space-12: 3rem;    /* 48 */
+
+    /* ---------- Sizing ---------- */
+    --control-sm: 2rem;      /* 32 */
+    --control-md: 2.25rem;   /* 36: default */
+    --control-lg: 2.5rem;    /* 40: sign-in */
+    --row-height: 2.75rem;   /* 44 */
+    --icon-sm: 1rem;         /* 16: inline, buttons */
+    --icon-md: 1.125rem;     /* 18: navigation */
+    --icon-lg: 1.25rem;      /* 20: toolbar icon buttons */
+    --icon-xl: 2rem;         /* 32: empty states */
+    --icon-stroke: 1.75;
+    --sidebar-width: 15.5rem;   /* 248 */
+    --topbar-height: 3.5rem;    /* 56 */
+    --content-max: 90rem;       /* 1440 */
+    --dialog-sm: 27.5rem;       /* 440 */
+    --dialog-md: 37.5rem;       /* 600 */
+    --dialog-lg: 50rem;         /* 800 */
+
+    /* ---------- Borders, radii ---------- */
+    --border-width: 1px;
+    --radius-sm: 4px;    /* badges, code chips, checkboxes */
+    --radius-md: 6px;    /* buttons, inputs, menus */
+    --radius-lg: 8px;    /* cards, tables, dialogs, toasts */
+    --radius-full: 999px;/* avatars only */
+
+    /* ---------- Shadows (floating layers only; surfaces use borders) ---------- */
+    --shadow-none: none;
+    --shadow-popover: 0 4px 12px rgba(18, 28, 24, 0.08), 0 1px 2px rgba(18, 28, 24, 0.06);
+    --shadow-dialog: 0 16px 40px rgba(18, 28, 24, 0.16);
+
+    /* ---------- Motion ---------- */
+    --duration-fast: 120ms;
+    --duration-base: 180ms;
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+
+    /* ---------- Layers ---------- */
+    --z-sticky: 10;
+    --z-sidebar: 1000;
+    --z-overlay: 1050;
+    --z-popover: 1100;
+    --z-toast: 1200;
+}
+
+/* Arabic interface: Arabic face first, slightly larger body size for equal perceived size. */
+html[lang="ar"] {
+    --font-sans: var(--font-arabic), var(--font-latin), "Segoe UI", Tahoma, sans-serif;
+    --text-base: 0.9375rem;  /* 15px */
+    --leading-base: 1.5rem;
+}
+
+/* Dark theme: defined so a future theme switch is a token swap. Not exposed in the UI yet. */
+[data-theme="dark"] {
+    --color-canvas: #0F1412;
+    --color-surface: #161C19;
+    --color-surface-subtle: #1B221F;
+    --color-surface-sunken: #202824;
+    --color-surface-hover: #1B221F;
+    --color-border: #2A332F;
+    --color-border-strong: #36413C;
+    --color-border-control: #5E6A64;
+    --color-text: #E6ECE8;
+    --color-text-secondary: #BAC4BE;
+    --color-text-muted: #8F9A94;
+    --color-text-disabled: #66706B;
+    --color-brand: #3E8C74;
+    --color-brand-hover: #4A9A81;
+    --color-brand-active: #337A65;
+    --color-brand-subtle: #1D2E27;
+    --color-brand-subtle-hover: #243A31;
+    --color-accent: #4DB3AD;
+    --color-accent-hover: #63C2BC;
+    --color-accent-subtle: #17302E;
+    --color-focus-ring: #4DB3AD;
+    --color-focus-halo: #1F4744;
+    --color-sidebar-bg: #0A1512;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --duration-fast: 0ms;
+        --duration-base: 0ms;
+    }
+}

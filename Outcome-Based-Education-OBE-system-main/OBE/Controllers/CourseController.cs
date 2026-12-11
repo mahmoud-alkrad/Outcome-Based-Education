@@ -67,6 +67,11 @@ namespace OBE.Controllers
         {
             var courses = _db.Courses.Include(x=>x.Program).ToList();
             ViewBag.Programs = _db.Programs.ToList();
+            // Design system: read-only data for the list (program links and CLO counts per course).
+            ViewBag.CourseLinks = _db.ProgramCourses.Select(l => new int[] { l.CourseId, l.ProgramId }).ToList();
+            ViewBag.CloCounts = _db.CourseGoals.Where(g => g.CourseId != null).GroupBy(g => g.CourseId!.Value)
+                .Select(g => new { CourseId = g.Key, Count = g.Count() })
+                .ToDictionary(x => x.CourseId, x => x.Count);
             return View(courses);
         }
         [HttpPost]

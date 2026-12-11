@@ -1,0 +1,247 @@
+@model OBE.UI.OutcomeMapViewModel
+@{
+    ViewData["Title"] = Html.T("CLO–PLO mapping", "ربط CLO بـ PLO");
+    ViewData["Section"] = Html.T("Outcomes", "المخرجات");
+    ViewData["Description"] = Html.T("How the course outcomes of a program's courses map to the program's outcomes.", "كيفية ارتباط مخرجات مقررات البرنامج بمخرجات البرنامج.");
+    ViewData["PageHeader"] = true;
+    var ar = Html.IsArabicUi();
+    string Local(string? en, string? arText) => ar ? (string.IsNullOrWhiteSpace(arText) ? en ?? "" : arText) : (string.IsNullOrWhiteSpace(en) ? arText ?? "" : en);
+    // Arabic number agreement, local to this page: 1 and 2 have their own forms; 3–10 take the plural;
+    // 11–99 take the singular accusative; 0 and whole hundreds take the singular.
+    string ArCount(int n, string one, string two, string plural, string accusative, string singular)
+    {
+        if (n == 1) return one;
+        if (n == 2) return two;
+        var r = n % 100;
+        if (r >= 3 && r <= 10) return $"{n} {plural}";
+        if (r >= 11) return $"{n} {accusative}";
+        return $"{n} {singular}";
+    }
+    var m = Model;
+    var allClos = m.Courses.SelectMany(c => c.Clos).ToList();
+    var mappedClos = allClos.Count(c => m.Plos.Any(p => m.Links.ContainsKey((c.Id, p.Id))));
+    var coveredPlos = m.Plos.Count(p => allClos.Any(c => m.Links.ContainsKey((c.Id, p.Id))));
+    var selected = m.Programs.FirstOrDefault(p => p.Id == m.SelectedProgramId);
+    // Display only: H=3, M=2, L=1 (OBE.UI.CorrelationStrength). Any other recorded value is shown as written. Nothing is inferred for unmapped cells.
+    string StrengthLabel(int s) => s switch { 3 => Html.T("High", "عالٍ"), 2 => Html.T("Medium", "متوسط"), 1 => Html.T("Low", "منخفض"), _ => "" };
+    var hasUnrecognisedLevel = m.Links.Values.Any(v => OBE.UI.CorrelationStrength.Of(v) == 0);
+    var coursesWithoutClos = m.Courses.Count(c => c.Clos.Count == 0);
+    // A programId was asked for but is not a program here (unknown id, or not a number): the controller showed the first program instead.
+    var requestedProgram = Context.Request.Query["programId"].ToString();
+    var requestNotFound = selected != null && !string.IsNullOrWhiteSpace(requestedProgram)
+                          && (!int.TryParse(requestedProgram.Trim(), out var requestedId) || requestedId != m.SelectedProgramId);
+}
+
+<div class="ui-page-stack">
+    <div class="ui-alert ui-alert--info">
+        @Html.Icon("info", "md")
+        <div class="ui-alert__body">@Html.T("This view shows the mappings already recorded. Creating or editing mappings is not available in the system yet.", "تعرض هذه الصفحة الربط المسجل حاليًا. إنشاء الربط أو تعديله غير متاح في النظام بعد.")</div>
+    </div>
+
+    @if (requestNotFound)
+    {
+        <div class="ui-alert ui-alert--warning">
+            @Html.Icon("triangle-alert", "md")
+            <div class="ui-alert__body">@Html.T($"The requested program was not found. Showing {selected!.Code} — {Local(selected.NameEn, selected.NameAr)}.", $"لم يُعثر على البرنامج المطلوب. يُعرض {selected!.Code} — {Local(selected.NameEn, selected.NameAr)}.")</div>
+        </div>
+    }
+
+    @if (m.Programs.Count == 0)
+    {
+        <div class="ui-card">
+            <div class="ui-empty">
+                @Html.Icon("graduation-cap", "xl")
+                <p class="ui-empty__title">@Html.T("No programs yet", "لا توجد برامج بعد")</p>
+                <p class="ui-empty__text">@Html.T("Add a program and its outcomes first.", "أضف برنامجًا ومخرجاته أولًا.")</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <section class="ui-card" aria-labelledby="map-title">
+            <div class="ui-table-toolbar">
+                <form method="get" asp-action="Index" class="ui-map-picker" id="programPicker">
+                    <div class="ui-datagrid__field ui-map-picker__field">
+                        <label class="ui-datagrid__label" for="programId">@Html.T("Program", "البرنامج")</label>
+                        <select class="ui-select" id="programId" name="programId">
+                            @foreach (var p in m.Programs)
+                            {
+                                <option value="@p.Id" selected="@(p.Id == m.SelectedProgramId)">@p.Code — @Local(p.NameEn, p.NameAr)</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="ui-btn ui-btn--secondary">@Html.T("Show mapping", "عرض الربط")</button>
+                </form>
+                @if (m.Plos.Count > 0 && allClos.Count > 0)
+                {
+                    <span class="ui-table-toolbar__count">
+                        @Html.T($"CLOs mapped: {mappedClos} of {allClos.Count} · PLOs covered: {coveredPlos} of {m.Plos.Count}",
+                                $"مخرجات المقررات المربوطة: {mappedClos} من {allClos.Count} · مخرجات البرنامج المغطاة: {coveredPlos} من {m.Plos.Count}")
+                    </span>
+                }
+            </div>
+            <h2 class="ui-visually-hidden" id="map-title">@Html.T("Mapping matrix", "مصفوفة الربط") @selected?.Code</h2>
+
+            @if (m.Plos.Count == 0)
+            {
+                <div class="ui-empty">
+                    @Html.Icon("target", "xl")
+                    <p class="ui-empty__title">@Html.T("This program has no PLOs yet", "لا توجد مخرجات لهذا البرنامج بعد")</p>
+                    <p class="ui-empty__text">@Html.T("Mappings can be shown once program learning outcomes are defined.", "يمكن عرض الربط بعد تعريف مخرجات تعلم البرنامج.")</p>
+                    <div class="ui-empty__actions"><a class="ui-btn ui-btn--secondary" asp-controller="ProgramGoal" asp-action="GetProgramGoals">@Html.T("Go to PLOs", "الانتقال إلى مخرجات البرامج")</a></div>
+                </div>
+            }
+            else if (allClos.Count == 0)
+            {
+                <div class="ui-empty">
+                    @Html.Icon("list-checks", "xl")
+                    <p class="ui-empty__title">@Html.T("No CLOs in this program's courses", "لا توجد مخرجات في مقررات هذا البرنامج")</p>
+                    <p class="ui-empty__text">
+                        @if (m.Courses.Count == 0)
+                        {
+                            @Html.T("No courses are linked to this program yet.", "لا توجد مقررات مرتبطة بهذا البرنامج بعد.")
+                        }
+                        else
+                        {
+                            @Html.T(m.Courses.Count == 1 ? "1 linked course, without CLOs yet." : $"{m.Courses.Count} linked courses, none with CLOs yet.",
+                                    $"يرتبط بهذا البرنامج {ArCount(m.Courses.Count, "مقرر واحد", "مقرران", "مقررات", "مقررًا", "مقرر")}، ولا توجد مخرجات {(m.Courses.Count == 1 ? "له" : "لأي منها")} بعد.")
+                        }
+                    </p>
+                    <div class="ui-empty__actions"><a class="ui-btn ui-btn--secondary" asp-controller="CourseGoal" asp-action="GetCourseGoals">@Html.T("Go to CLOs", "الانتقال إلى مخرجات المقررات")</a></div>
+                </div>
+            }
+            else
+            {
+                var hasLinks = m.Links.Count > 0;
+                if (!hasLinks)
+                {
+                    @* CLOs and PLOs exist, but no mapping is recorded: no blank matrix. Neutral wording: nothing is promised about how mappings are entered. *@
+                    <div class="ui-empty">
+                        @Html.Icon("git-merge", "xl")
+                        <p class="ui-empty__title">@Html.T("No mappings recorded for this program yet", "لا يوجد ربط مسجل لهذا البرنامج بعد")</p>
+                        <p class="ui-empty__text">@Html.T($"CLOs in this program's courses: {allClos.Count} · PLOs: {m.Plos.Count}. No mapping between them is recorded.",
+                                                          $"مخرجات مقررات البرنامج: {allClos.Count} · مخرجات البرنامج: {m.Plos.Count}. لا يوجد ربط مسجل بينها.")</p>
+                    </div>
+                }
+                else
+                {
+                    @* Legend: strength is a letter (H/M/L, the same in both languages) plus filled steps, never colour alone. *@
+                    <div class="ui-matrix-legend" aria-label="@Html.T("Legend", "مفتاح الرموز")" role="group">
+                        <span class="ui-matrix-legend__title">@Html.T("Correlation", "درجة الارتباط")</span>
+                        @for (var s = 3; s >= 1; s--)
+                        {
+                            <span class="ui-matrix-legend__item">
+                                <span class="ui-matrix__mark" data-strength="@s" aria-hidden="true"><span class="ui-level"><i></i><i></i><i></i></span><span class="ui-matrix__letter" dir="ltr">@OBE.UI.CorrelationStrength.Letter(s)</span></span>
+                                <span>@StrengthLabel(s)</span>
+                            </span>
+                        }
+                        @if (hasUnrecognisedLevel)
+                        {
+                            <span class="ui-matrix-legend__item">@Html.Icon("check")<span>@Html.T("Mapped, level shown as recorded", "مربوط، والدرجة كما سُجّلت")</span></span>
+                        }
+                        <span class="ui-matrix-legend__item"><span class="ui-matrix-legend__empty" aria-hidden="true"></span><span>@Html.T("Not mapped", "غير مربوط")</span></span>
+                    </div>
+                }
+
+                @* PLO titles in text, reachable without hover (keyboard, touch, screen readers). The column headers keep the short code. *@
+                <details class="ui-matrix-key" open>
+                    <summary class="ui-matrix-key__summary">@Html.T($"Program outcomes (PLOs) in this program ({m.Plos.Count})", $"مخرجات البرنامج (PLOs) في هذا البرنامج ({m.Plos.Count})")</summary>
+                    <dl class="ui-dl ui-matrix-key__list">
+                        @foreach (var plo in m.Plos)
+                        {
+                            <dt><span class="ui-code">@plo.Code</span></dt>
+                            <dd dir="auto">@Local(plo.TitleEn, plo.TitleAr)</dd>
+                        }
+                    </dl>
+                </details>
+
+                if (hasLinks)
+                {
+                    <p class="ui-matrix-hint">@Html.T("Scroll the table sideways to see every PLO.", "مرّر الجدول أفقيًا لعرض جميع مخرجات البرنامج.")</p>
+                    <div class="ui-table-wrap ui-matrix-wrap" role="region" aria-labelledby="map-title" tabindex="0">
+                        <table class="ui-table ui-table--compact ui-matrix">
+                            <caption class="ui-visually-hidden">@Html.T($"CLO–PLO mapping for {selected?.Code}. Rows are course outcomes grouped by course; columns are program outcomes. Empty cells are not mapped.",
+                                                                          $"ربط مخرجات المقررات بمخرجات البرنامج {selected?.Code}. الصفوف مخرجات المقررات مجمّعة حسب المقرر، والأعمدة مخرجات البرنامج. الخلايا الفارغة غير مربوطة.")</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="ui-matrix__rowhead">@Html.T("Course / CLO", "المقرر / المخرج")</th>
+                                    @foreach (var plo in m.Plos)
+                                    {
+                                        <th scope="col" class="ui-matrix__col" title="@Local(plo.TitleEn, plo.TitleAr)"><span class="ui-code">@plo.Code</span></th>
+                                    }
+                                </tr>
+                            </thead>
+                            @foreach (var course in m.Courses.Where(c => c.Clos.Count > 0))
+                            {
+                                <tbody class="ui-matrix__course">
+                                    <tr class="ui-matrix__group">
+                                        <th scope="rowgroup" colspan="@(m.Plos.Count + 1)">
+                                            <span class="ui-matrix__group-label"><span class="ui-code">@course.Code</span> <span dir="auto">@Local(course.NameEn, course.NameAr)</span></span>
+                                        </th>
+                                    </tr>
+                                    @foreach (var clo in course.Clos)
+                                    {
+                                        <tr>
+                                            <th scope="row" class="ui-matrix__rowhead">
+                                                <span class="ui-code">@clo.Code</span>
+                                                <span class="ui-cell-secondary ui-clamp-2" dir="auto">@Local(clo.DescriptionEn, clo.DescriptionAr)</span>
+                                            </th>
+                                            @foreach (var plo in m.Plos)
+                                            {
+                                                if (m.Links.TryGetValue((clo.Id, plo.Id), out var level))
+                                                {
+                                                    var strength = OBE.UI.CorrelationStrength.Of(level);
+                                                    <td class="ui-matrix__cell is-mapped" data-strength="@strength">
+                                                        @if (strength > 0)
+                                                        {
+                                                            <span class="ui-matrix__mark" aria-hidden="true"><span class="ui-level"><i></i><i></i><i></i></span><span class="ui-matrix__letter" dir="ltr">@OBE.UI.CorrelationStrength.Letter(strength)</span></span>
+                                                            <span class="ui-visually-hidden">@StrengthLabel(strength)</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            @Html.Icon("check")
+                                                            @if (string.IsNullOrWhiteSpace(level))
+                                                            {
+                                                                <span class="ui-visually-hidden">@Html.T("Mapped", "مربوط")</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span class="ui-visually-hidden">@Html.T("Mapped:", "مربوط:")</span>
+                                                                <span class="ui-matrix__raw" dir="auto">@level</span>
+                                                            }
+                                                        }
+                                                    </td>
+                                                }
+                                                else
+                                                {
+                                                    <td class="ui-matrix__cell"></td>
+                                                }
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            }
+                        </table>
+                    </div>
+                }
+                if (hasLinks && m.DuplicatePairs > 0)
+                {
+                    <p class="ui-card__footer ui-card__footer--start">
+                        @Html.Icon("info")
+                        <span>@Html.T(m.DuplicatePairs == 1
+                                ? "1 CLO–PLO pair has more than one recorded row. Its cell shows one of them: the strongest recognised level, then the most recent. Recorded rows are not changed."
+                                : $"{m.DuplicatePairs} CLO–PLO pairs have more than one recorded row. Each of these cells shows one of them: the strongest recognised level, then the most recent. Recorded rows are not changed.",
+                                $"أزواج CLO–PLO التي لها أكثر من سجل: {m.DuplicatePairs}. تعرض كل خلية منها سجلًا واحدًا: الدرجة المعروفة الأعلى، ثم الأحدث. لا تُغيَّر السجلات.")</span>
+                    </p>
+                }
+                if (hasLinks && coursesWithoutClos > 0)
+                {
+                    <p class="ui-card__footer ui-card__footer--start">
+                        @Html.T(coursesWithoutClos == 1 ? "1 linked course has no CLOs and is not listed." : $"{coursesWithoutClos} linked courses have no CLOs and are not listed.",
+                                $"لا تظهر في المصفوفة المقررات المرتبطة التي ليس لها مخرجات ({coursesWithoutClos}).")
+                    </p>
+                }
+            }
+        </section>
+    }
+</div>

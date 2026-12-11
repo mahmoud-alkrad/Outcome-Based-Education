@@ -37,6 +37,13 @@ namespace OBE.Controllers
         public IActionResult GetProgram()
         {
             var programs = _db.Programs.ToList();
+            // Design system: read-only counts shown in the list (linked courses and PLOs per program).
+            ViewBag.CourseCounts = _db.ProgramCourses.GroupBy(l => l.ProgramId)
+                .Select(g => new { ProgramId = g.Key, Count = g.Count() })
+                .ToDictionary(x => x.ProgramId, x => x.Count);
+            ViewBag.PloCounts = _db.ProgramGoals.Where(g => g.ProgramId != null).GroupBy(g => g.ProgramId!.Value)
+                .Select(g => new { ProgramId = g.Key, Count = g.Count() })
+                .ToDictionary(x => x.ProgramId, x => x.Count);
             return View(programs);
         }
         [HttpPost]
