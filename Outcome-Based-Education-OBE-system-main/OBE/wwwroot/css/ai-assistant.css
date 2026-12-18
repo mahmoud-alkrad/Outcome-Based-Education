@@ -1,0 +1,220 @@
+/* OBE AI Assistant
+   Floating button at the bottom inline-end corner: right in LTR, left in RTL
+   (follows the dir attribute through logical properties). Colors come from tokens.css. */
+.ai-assistant {
+    --ai-offset: 24px;        /* distance from the viewport edges */
+    --ai-trigger-size: 54px;
+    --ai-gap: 12px;           /* space between the button and the panel */
+
+    position: fixed;
+    inset-block-end: var(--ai-offset);
+    inset-inline-end: var(--ai-offset);
+    /* Below the mobile top bar, drawer and its backdrop; above page content. */
+    z-index: calc(var(--z-sidebar, 1000) - 2);
+    font-family: inherit;
+}
+
+/* Floating assistant button */
+.ai-assistant__trigger {
+    width: var(--ai-trigger-size);
+    height: var(--ai-trigger-size);
+    border: 0;
+    border-radius: 50%;
+    background: var(--color-brand, #0f766e);
+    color: var(--color-text-on-brand, #fff);
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.ai-assistant__trigger:hover {
+    background: var(--color-brand-hover, #115e59);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.ai-assistant__trigger:active {
+    background: var(--color-brand-active, #134e4a);
+}
+
+.ai-assistant__trigger-icon {
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -1px;
+}
+
+/* Assistant panel: opens above the button */
+.ai-assistant__panel {
+    position: fixed;
+    inset-block-end: calc(var(--ai-offset) + var(--ai-trigger-size) + var(--ai-gap));
+    inset-inline-end: var(--ai-offset);
+    width: min(370px, calc(100vw - 2 * var(--ai-offset)));
+    height: min(520px, calc(100dvh - 110px));
+    background: var(--color-surface, #fff);
+    color: var(--color-text, #37434a);
+    border: 1px solid var(--color-border, #dce3e0);
+    border-radius: 16px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.ai-assistant__panel[hidden] {
+    display: none;
+}
+
+/* Header */
+.ai-assistant__header {
+    flex: none;
+    padding: 16px;
+    background: var(--color-brand, #0f766e);
+    color: var(--color-text-on-brand, #fff);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ai-assistant__header strong {
+    display: block;
+    font-size: 15px;
+}
+
+.ai-assistant__header p {
+    margin: 4px 0 0;
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.ai-assistant__close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.14);
+    color: inherit;
+    font-size: 26px;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.ai-assistant__close:hover {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+/* The default focus ring is green and would not show on the green header. */
+.ai-assistant__close:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+}
+
+/* Messages area */
+.ai-assistant__messages {
+    flex: 1;
+    min-height: 0;
+    padding: 16px;
+    overflow-y: auto;
+}
+
+.ai-assistant__welcome {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--color-surface-sunken, #eff3f1);
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+/* Message form */
+.ai-assistant__form {
+    flex: none;
+    display: flex;
+    gap: 8px;
+    padding: 12px;
+    border-top: 1px solid var(--color-border, #dce3e0);
+}
+
+.ai-assistant__form input {
+    min-width: 0;
+    flex: 1;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border-control, #7f8c87);
+    border-radius: 9px;
+    background: var(--color-surface, #fff);
+    color: inherit;
+}
+
+.ai-assistant__form button {
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--color-brand, #0f766e);
+    color: var(--color-text-on-brand, #fff);
+    cursor: pointer;
+}
+
+.ai-assistant__form button:hover:not(:disabled) {
+    background: var(--color-brand-hover, #115e59);
+}
+
+.ai-assistant__form button:disabled,
+.ai-assistant__form input:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.ai-assistant__notice {
+    flex: none;
+    padding: 0 12px 12px;
+    color: var(--color-text-muted, #5b686e);
+    font-size: 11px;
+    text-align: center;
+}
+
+/* Keep the button clear of its neighbours, only on pages that show the assistant. */
+@media screen {
+    /* Room to scroll the last page content (e.g. table actions) above the button. */
+    .app-main:has(> .ai-assistant) {
+        padding-block-end: 102px;
+    }
+
+    /* Notifications share the same corner: stack them above the button. */
+    body:has(.ai-assistant) .ui-toast-region {
+        inset-block-end: 90px;
+    }
+}
+
+/* Top bar visible below 1024px: the panel must not slide under it. */
+@media (max-width: 1023.98px) {
+    .ai-assistant__panel {
+        height: min(520px, calc(100dvh - 102px - var(--topbar-height, 56px)));
+    }
+}
+
+/* Small screens: use the full width, still above the button */
+@media (max-width: 600px) {
+    .ai-assistant__panel {
+        inset-inline: 12px;
+        width: auto;
+        height: min(500px, calc(100dvh - 102px - var(--topbar-height, 56px)));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ai-assistant__trigger {
+        transition: none;
+    }
+}
+
+@media print {
+    .ai-assistant {
+        display: none;
+    }
+}

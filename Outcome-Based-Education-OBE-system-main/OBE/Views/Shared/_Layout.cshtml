@@ -72,10 +72,12 @@
     <link rel="stylesheet" href="~/css/base.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/components.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/ai-assistant.css" asp-append-version="true" />
     @* Shared page helpers (getAntiForgeryToken, safeCell, actionButton, actionsCell, showRequestError, obeIcon, uiText).
        Loaded synchronously, as the former inline script was, so they exist before any view script runs. *@
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/obe-ui.js" asp-append-version="true" defer></script>
+    <script src="~/js/ai-assistant.js" asp-append-version="true" defer></script>
 </head>
 <body class="app-body">
     <a class="ui-skip-link" href="#content">@Html.T("Skip to main content", "انتقل إلى المحتوى الرئيسي")</a>
@@ -190,6 +192,66 @@
     </aside>
 
     <main class="app-main @pageClass" id="content" tabindex="-1">
+
+@if (isSignedIn)
+{
+    <div class="ai-assistant" id="aiAssistant">
+        <button type="button"
+                class="ai-assistant__trigger"
+                id="aiAssistantToggle"
+                aria-label="@Html.T("Open AI Assistant", "فتح المساعد الذكي")"
+                aria-expanded="false"
+                aria-controls="aiAssistantPanel">
+            <span class="ai-assistant__trigger-icon" aria-hidden="true">AI</span>
+        </button>
+
+        <section class="ai-assistant__panel"
+                 id="aiAssistantPanel"
+                 aria-label="@Html.T("AI Assistant", "المساعد الذكي")"
+                 hidden>
+            <header class="ai-assistant__header">
+                <div>
+                    <strong>@Html.T("OBE AI Assistant", "المساعد الذكي لنظام OBE")</strong>
+                    <p>@Html.T("Your academic assistant", "مساعدك الأكاديمي")</p>
+                </div>
+
+                <button type="button"
+                        class="ai-assistant__close"
+                        id="aiAssistantClose"
+                        aria-label="@Html.T("Close assistant", "إغلاق المساعد")">
+                    &times;
+                </button>
+            </header>
+
+            <div class="ai-assistant__messages" id="aiAssistantMessages">
+                <div class="ai-assistant__welcome">
+                    @Html.T(
+                        "Hello! How can I help you with the OBE system?",
+                        "مرحباً! كيف يمكنني مساعدتك في نظام OBE؟")
+                </div>
+            </div>
+
+            <form class="ai-assistant__form" id="aiAssistantForm">
+                <input type="text"
+                       id="aiAssistantInput"
+                       placeholder="@Html.T("Ask your question...", "اكتب سؤالك...")"
+                       autocomplete="off"
+                       disabled />
+
+                <button type="submit" disabled>
+                    @Html.T("Send", "إرسال")
+                </button>
+            </form>
+
+            <div class="ai-assistant__notice">
+                @Html.T(
+                    "Assistant connection is being prepared.",
+                    "يجري تجهيز الاتصال بالمساعد الذكي.")
+            </div>
+        </section>
+    </div>
+}
+
         @if (showPageHeader)
         {
             <div class="app-page-header">

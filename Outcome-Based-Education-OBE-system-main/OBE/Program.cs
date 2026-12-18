@@ -50,6 +50,13 @@ builder.Services.Configure<OBE.Services.CurriculumImport.CurriculumImportOptions
     builder.Configuration.GetSection(OBE.Services.CurriculumImport.CurriculumImportOptions.Section));
 builder.Services.AddScoped<OBE.Services.CurriculumImport.CurriculumImportService>();
 
+// OpenAI Chat Integration
+builder.Services.AddHttpClient<OBE.Services.OpenAIChatService>(client =>
+{
+    client.BaseAddress = new Uri("https://api.openai.com/v1/");
+    client.Timeout = TimeSpan.FromSeconds(60);
+});
+
 // OBE-01: cookie authentication with claims.
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
