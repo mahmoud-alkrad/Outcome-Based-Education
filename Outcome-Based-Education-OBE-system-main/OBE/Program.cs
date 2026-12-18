@@ -57,6 +57,18 @@ builder.Services.AddHttpClient<OBE.Services.OpenAIChatService>(client =>
     client.Timeout = TimeSpan.FromSeconds(60);
 });
 
+// AI assistant (AssistantController): Google Gemini. The key comes from configuration (Gemini:ApiKey) and is sent
+// only in a request header. That header is hidden in the HttpClient logs, and redirects are off so it is never
+// forwarded to another address. OpenAIChatService above is kept, but nothing uses it.
+builder.Services.AddHttpClient<OBE.Services.GeminiChatService>(client =>
+{
+    client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/");
+    client.Timeout = TimeSpan.FromSeconds(60);
+    client.MaxResponseContentBufferSize = 1024 * 1024;
+})
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+    .RedactLoggedHeaders(new[] { OBE.Services.GeminiChatService.ApiKeyHeader });
+
 // OBE-01: cookie authentication with claims.
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

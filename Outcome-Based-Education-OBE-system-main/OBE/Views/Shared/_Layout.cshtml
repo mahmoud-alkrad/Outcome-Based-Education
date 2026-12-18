@@ -193,9 +193,10 @@
 
     <main class="app-main @pageClass" id="content" tabindex="-1">
 
-@if (isSignedIn)
+@* Shown to administrators only, like AssistantController (which enforces it). *@
+@if (isAdmin)
 {
-    <div class="ai-assistant" id="aiAssistant">
+    <div class="ai-assistant" id="aiAssistant" data-ask-url="@Url.Action("Ask", "Assistant")">
         <button type="button"
                 class="ai-assistant__trigger"
                 id="aiAssistantToggle"
@@ -223,7 +224,7 @@
                 </button>
             </header>
 
-            <div class="ai-assistant__messages" id="aiAssistantMessages">
+            <div class="ai-assistant__messages" id="aiAssistantMessages" role="log">
                 <div class="ai-assistant__welcome">
                     @Html.T(
                         "Hello! How can I help you with the OBE system?",
@@ -235,18 +236,20 @@
                 <input type="text"
                        id="aiAssistantInput"
                        placeholder="@Html.T("Ask your question...", "اكتب سؤالك...")"
+                       aria-label="@Html.T("Your question", "سؤالك")"
+                       maxlength="@OBE.Controllers.AssistantController.MaxMessageLength"
                        autocomplete="off"
                        disabled />
 
-                <button type="submit" disabled>
+                <button type="submit" id="aiAssistantSend" disabled>
                     @Html.T("Send", "إرسال")
                 </button>
             </form>
 
             <div class="ai-assistant__notice">
                 @Html.T(
-                    "Assistant connection is being prepared.",
-                    "يجري تجهيز الاتصال بالمساعد الذكي.")
+                    "Do not enter student names, marks or confidential data. Questions are sent to Google Gemini, and answers may contain mistakes.",
+                    "لا تُدخل أسماء الطلاب أو علاماتهم أو أي بيانات سرية. تُرسل الأسئلة إلى Google Gemini، وقد تحتوي الإجابات على أخطاء.")
             </div>
         </section>
     </div>

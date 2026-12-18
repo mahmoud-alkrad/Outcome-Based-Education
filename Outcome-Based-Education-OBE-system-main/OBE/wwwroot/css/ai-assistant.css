@@ -132,6 +132,39 @@
     line-height: 1.7;
 }
 
+/* Questions, replies, waiting state and errors */
+.ai-assistant__message {
+    width: fit-content;
+    max-width: 88%;
+    margin-block-start: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ai-assistant__message--user {
+    margin-inline-start: auto;
+    background: var(--color-brand, #0f766e);
+    color: var(--color-text-on-brand, #fff);
+}
+
+.ai-assistant__message--reply {
+    background: var(--color-surface-sunken, #eff3f1);
+}
+
+.ai-assistant__message--pending {
+    color: var(--color-text-muted, #5b686e);
+}
+
+.ai-assistant__message--error {
+    border: 1px solid var(--color-danger-border, #f0b8b3);
+    background: var(--color-danger-bg, #fdecea);
+    color: var(--color-danger, #b42318);
+}
+
 /* Message form */
 .ai-assistant__form {
     flex: none;
