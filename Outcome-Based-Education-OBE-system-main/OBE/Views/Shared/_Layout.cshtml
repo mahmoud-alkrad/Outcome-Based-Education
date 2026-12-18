@@ -1,6 +1,8 @@
 @{
     // OBE-01: user name and role come from the authenticated cookie claims.
     var userName = User.Identity?.Name;
+    // Display only: the test administrator account is shown as "Admin". The account and its claims are unchanged.
+    if (userName == "Phase 13.5 Test Admin") userName = "Admin";
     var RoleUser = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
     var isSignedIn = User.Identity?.IsAuthenticated == true;
     // Navigation shows the Users & roles item to administrators only (UI only; the controller enforces AdminOnly).
