@@ -15,6 +15,7 @@ namespace OBE.Services
         Blocked,
         OutputLimitReached,
         EmptyReply,
+        InvalidReply,
         TimedOut,
         Unavailable
     }
@@ -24,25 +25,35 @@ namespace OBE.Services
     public sealed record GeminiChatResult(GeminiChatStatus Status, string? Text = null, bool Truncated = false);
 
     /// <summary>
-    /// Sends one question to the Google Gemini generateContent API. Each call is independent: nothing is stored.
-    /// It has no database access, so only the question, the fixed instructions, the role and the interface language
-    /// leave the server. The API key, the question, the reply and provider error bodies are never logged.
+    /// Sends one request to the Google Gemini generateContent API. Each call is independent: nothing is stored.
+    /// It has no database access, so only what the caller passes leaves the server: for a chat question, the question,
+    /// the fixed instructions, the role and the interface language. The API key, the request text, the reply and
+    /// provider error bodies are never logged.
     /// </summary>
     public class GeminiChatService
     {
         // Program.cs hides this header in the HttpClient logs.
         public const string ApiKeyHeader = "x-goog-api-key";
 
-        // Listed on the Gemini API Free Tier on 2026-12-18. Override with Gemini:Model.
+        // General chat. Listed on the Gemini API Free Tier on 2026-12-18. Override with Gemini:Model.
+        private const string ModelSetting = "Gemini:Model";
         private const string DefaultModel = "gemini-3.8-flash";
+
+        // CLO assistant only: gemini-3.8-flash did not answer these requests within the timeout (live test, 2026-12-21).
+        // Override with Gemini:CloModel. The two settings are independent.
+        private const string CloModelSetting = "Gemini:CloModel";
+        private const string DefaultCloModel = "gemini-4-hydrogen";
 
         // The limit may also cover the model's thinking tokens, so it is larger than a normal answer needs.
         private const int MaxOutputTokens = 2048;
 
+        // Several CLOs in two languages need more room than a chat answer.
+        private const int MaxJsonOutputTokens = 8192;
+
         private const string InstructionsResource = "OBE.AssistantInstructions.md";
 
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-        private static readonly Lazy<string?> Instructions = new(LoadInstructions);
+        private static readonly Lazy<string?> Instructions = new(() => LoadInstructions(InstructionsResource));
 
         private readonly HttpClient _httpClient;
         private readonly IConfiguration _configuration;
@@ -68,24 +79,6 @@ namespace OBE.Services
             string uiLanguage,
             CancellationToken cancellationToken = default)
         {
-            var apiKey = _configuration["Gemini:ApiKey"]?.Trim();
-            var model = _configuration["Gemini:Model"]?.Trim();
-            if (string.IsNullOrEmpty(model))
-            {
-                model = DefaultModel;
-            }
-
-            // Checked here so that a malformed value never reaches a header, a URL or an exception message.
-            if (string.IsNullOrEmpty(apiKey) || !apiKey.All(c => c > ' ' && c < 127))
-            {
-                _logger.LogWarning("Gemini is not configured: Gemini:ApiKey is missing or malformed.");
-                return new GeminiChatResult(GeminiChatStatus.NotConfigured);
-            }
-            if (!model.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.'))
-            {
-                _logger.LogWarning("Gemini is not configured: Gemini:Model is not a valid model name.");
-                return new GeminiChatResult(GeminiChatStatus.NotConfigured);
-            }
             var instructions = Instructions.Value;
             if (instructions == null)
             {
@@ -96,17 +89,65 @@ namespace OBE.Services
             var systemText = instructions
                 .Replace("{{user_role}}", userRole)
                 .Replace("{{ui_language}}", uiLanguage == "ar" ? "Arabic" : "English");
+            return await SendAsync(ModelSetting, DefaultModel, systemText, message, new Dictionary<string, object>
+            {
+                ["maxOutputTokens"] = MaxOutputTokens
+            }, cancellationToken);
+        }
 
-            // The question stays in "contents", separate from the instructions.
+        /// <summary>
+        /// Asks the CLO assistant's model for a JSON answer. The text is whatever the model returned: the caller must parse and validate it.
+        /// The format is described in the instructions and not sent as a response schema, because schemas made
+        /// gemini-3.8-flash very slow (reported to and reproduced by Google in December 2026).
+        /// </summary>
+        /// <param name="instructions">Fixed text of the application, never user input.</param>
+        /// <param name="data">The user's input and course data; kept apart from the instructions.</param>
+        /// <param name="cancellationToken">Cancelled when the browser drops the request.</param>
+        public Task<GeminiChatResult> AskForJsonAsync(
+            string instructions,
+            string data,
+            CancellationToken cancellationToken = default) =>
+            SendAsync(CloModelSetting, DefaultCloModel, instructions, data, new Dictionary<string, object>
+            {
+                ["maxOutputTokens"] = MaxJsonOutputTokens,
+                ["responseMimeType"] = "application/json"
+            }, cancellationToken);
+
+        private async Task<GeminiChatResult> SendAsync(
+            string modelSetting,
+            string defaultModel,
+            string systemText,
+            string message,
+            Dictionary<string, object> generationConfig,
+            CancellationToken cancellationToken)
+        {
+            var apiKey = _configuration["Gemini:ApiKey"]?.Trim();
+            var model = _configuration[modelSetting]?.Trim();
+            if (string.IsNullOrEmpty(model))
+            {
+                model = defaultModel;
+            }
+
+            // Checked here so that a malformed value never reaches a header, a URL or an exception message.
+            if (string.IsNullOrEmpty(apiKey) || !apiKey.All(c => c > ' ' && c < 127))
+            {
+                _logger.LogWarning("Gemini is not configured: Gemini:ApiKey is missing or malformed.");
+                return new GeminiChatResult(GeminiChatStatus.NotConfigured);
+            }
+            if (!model.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.'))
+            {
+                _logger.LogWarning("Gemini is not configured: {ModelSetting} is not a valid model name.", modelSetting);
+                return new GeminiChatResult(GeminiChatStatus.NotConfigured);
+            }
+
+            generationConfig["thinkingConfig"] = new { thinkingLevel = "low" };
+
+            // The user's text stays in "contents", separate from the instructions.
             var requestBody = new
             {
                 system_instruction = new { parts = new[] { new { text = systemText } } },
                 contents = new[] { new { role = "user", parts = new[] { new { text = message } } } },
-                generationConfig = new
-                {
-                    maxOutputTokens = MaxOutputTokens,
-                    thinkingConfig = new { thinkingLevel = "low" }
-                }
+                generationConfig
             };
 
             using var request = new HttpRequestMessage(HttpMethod.Post, $"models/{model}:generateContent");
@@ -178,9 +219,9 @@ namespace OBE.Services
             return new GeminiChatResult(GeminiChatStatus.Success, text, truncated);
         }
 
-        private static string? LoadInstructions()
+        internal static string? LoadInstructions(string resource)
         {
-            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(InstructionsResource);
+            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource);
             if (stream == null)
             {
                 return null;

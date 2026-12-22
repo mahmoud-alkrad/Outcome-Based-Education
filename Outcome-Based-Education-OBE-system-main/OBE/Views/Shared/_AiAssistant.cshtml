@@ -1,0 +1,169 @@
+@using OBE.Controllers
+@using OBE.Services
+@* AI assistant window. _Layout renders it only for AppPolicies.AssistantUsers; AssistantController enforces the same policy. *@
+@{
+    // The CLO assistant is for instructors (AppPolicies.InstructorOnly in the controller).
+    var canUseCloAssistant = (await AuthorizationService.AuthorizeAsync(User, AppPolicies.InstructorOnly)).Succeeded;
+    string LevelName(string level) => level switch
+    {
+        "Remember" => Html.T("Remember", "التذكّر"),
+        "Understand" => Html.T("Understand", "الفهم"),
+        "Apply" => Html.T("Apply", "التطبيق"),
+        "Analyze" => Html.T("Analyze", "التحليل"),
+        "Evaluate" => Html.T("Evaluate", "التقويم"),
+        "Create" => Html.T("Create", "الإبداع"),
+        _ => level
+    };
+}
+<div class="ai-assistant" id="aiAssistant" data-ask-url="@Url.Action("Ask", "Assistant")">
+    <button type="button"
+            class="ai-assistant__trigger"
+            id="aiAssistantToggle"
+            aria-label="@Html.T("Open AI Assistant", "فتح المساعد الذكي")"
+            aria-expanded="false"
+            aria-controls="aiAssistantPanel">
+        <span class="ai-assistant__trigger-icon" aria-hidden="true">AI</span>
+    </button>
+
+    <section class="ai-assistant__panel"
+             id="aiAssistantPanel"
+             aria-label="@Html.T("AI Assistant", "المساعد الذكي")"
+             hidden>
+        <header class="ai-assistant__header">
+            <div>
+                <strong>@Html.T("OBE AI Assistant", "المساعد الذكي لنظام OBE")</strong>
+                <p>@Html.T("Your academic assistant", "مساعدك الأكاديمي")</p>
+            </div>
+
+            <button type="button"
+                    class="ai-assistant__close"
+                    id="aiAssistantClose"
+                    aria-label="@Html.T("Close assistant", "إغلاق المساعد")">
+                &times;
+            </button>
+        </header>
+
+        @if (canUseCloAssistant)
+        {
+            <div class="ai-assistant__tools">
+                <button type="button" class="ui-btn ui-btn--sm ui-btn--secondary" id="cloAssistantOpen" aria-haspopup="dialog">
+                    @Html.Icon("list-checks")<span>@Html.T("Write or improve CLOs", "كتابة مخرجات المقرر أو تحسينها")</span>
+                </button>
+            </div>
+        }
+
+        <div class="ai-assistant__messages" id="aiAssistantMessages" role="log">
+            <div class="ai-assistant__welcome">
+                @Html.T(
+                    "Hello! How can I help you with the OBE system?",
+                    "مرحباً! كيف يمكنني مساعدتك في نظام OBE؟")
+            </div>
+        </div>
+
+        <form class="ai-assistant__form" id="aiAssistantForm">
+            <input type="text"
+                   id="aiAssistantInput"
+                   placeholder="@Html.T("Ask your question...", "اكتب سؤالك...")"
+                   aria-label="@Html.T("Your question", "سؤالك")"
+                   maxlength="@AssistantController.MaxMessageLength"
+                   autocomplete="off"
+                   disabled />
+
+            <button type="submit" id="aiAssistantSend" disabled>
+                @Html.T("Send", "إرسال")
+            </button>
+        </form>
+
+        <div class="ai-assistant__notice">
+            @Html.T(
+                "Do not enter student names, marks or confidential data. Questions are sent to Google Gemini, and answers may contain mistakes.",
+                "لا تُدخل أسماء الطلاب أو علاماتهم أو أي بيانات سرية. تُرسل الأسئلة إلى Google Gemini، وقد تحتوي الإجابات على أخطاء.")
+        </div>
+    </section>
+</div>
+
+@if (canUseCloAssistant)
+{
+    @* Saving uses the existing CourseGoal endpoints, which check the assignment again. *@
+    <dialog class="ui-dialog ui-dialog--lg clo-ai" id="cloAssistant" aria-labelledby="cloAssistantTitle" data-ui-dirty-guard
+            data-courses-url="@Url.Action("CloCourses", "Assistant")"
+            data-suggest-url="@Url.Action("SuggestClos", "Assistant")"
+            data-review-url="@Url.Action("ReviewClo", "Assistant")"
+            data-create-url="@Url.Action("CreateCourseGoal", "CourseGoal")"
+            data-update-url="@Url.Action("UpdateCourseGoal", "CourseGoal")"
+            data-max-length="@OutcomeAssistantService.MaxDescriptionLength">
+        <div class="ui-dialog__header">
+            <h2 class="ui-dialog__title" id="cloAssistantTitle">@Html.T("CLO assistant", "مساعد مخرجات المقرر")</h2>
+            <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-ui-dialog-close aria-label="@Html.T("Close", "إغلاق")">@Html.Icon("x")</button>
+        </div>
+        <div class="ui-dialog__body">
+            <div class="ui-alert ui-alert--danger" data-form-alert role="alert" hidden>
+                @Html.Icon("circle-x", "md")
+                <div class="ui-alert__body"></div>
+            </div>
+
+            <div data-clo-view="edit" class="clo-ai__view">
+                <div class="ui-segmented" role="group" aria-label="@Html.T("Task", "المهمة")">
+                    <button type="button" data-clo-mode="generate" aria-pressed="true">@Html.T("Suggest new CLOs", "اقتراح مخرجات جديدة")</button>
+                    <button type="button" data-clo-mode="review" aria-pressed="false">@Html.T("Improve an existing CLO", "تحسين مخرج موجود")</button>
+                </div>
+
+                <div class="ui-field">
+                    <label class="ui-label" for="cloAiCourse">@Html.T("Course name", "اسم المقرر")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                    <select class="ui-select" id="cloAiCourse" required aria-describedby="cloAiCourse-hint cloAiCourse-error"></select>
+                    <p class="ui-hint" id="cloAiCourse-hint">@Html.T("Only the courses assigned to you.", "المقررات المعيّنة لك فقط.")</p>
+                    <p class="ui-error" id="cloAiCourse-error" hidden></p>
+                </div>
+
+                <div class="ui-field" data-clo-for="review" hidden>
+                    <label class="ui-label" for="cloAiClo">@Html.T("CLO to improve", "المخرج المراد تحسينه")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                    <select class="ui-select" id="cloAiClo" aria-describedby="cloAiClo-error"></select>
+                    <p class="ui-error" id="cloAiClo-error" hidden></p>
+                </div>
+
+                <div class="ui-field">
+                    <label class="ui-label" for="cloAiDescription">@Html.T("Short course description", "وصف مختصر للمقرر")<span class="ui-label__required" aria-hidden="true" data-clo-for="generate">*</span></label>
+                    <textarea class="ui-textarea" id="cloAiDescription" dir="auto" rows="3" maxlength="@AssistantController.MaxMessageLength" aria-describedby="cloAiDescription-hint cloAiDescription-error"></textarea>
+                    <p class="ui-hint" id="cloAiDescription-hint">@Html.T("Used for this request only. It is not saved.", "يُستخدم لهذا الطلب فقط ولا يُحفظ.")</p>
+                    <p class="ui-error" id="cloAiDescription-error" hidden></p>
+                </div>
+
+                <div class="ui-field" data-clo-for="generate">
+                    <label class="ui-label" for="cloAiDetails">@Html.T("More information (optional)", "معلومات إضافية (اختياري)")</label>
+                    <textarea class="ui-textarea" id="cloAiDetails" dir="auto" rows="2" maxlength="@AssistantController.MaxMessageLength"
+                              placeholder="@Html.T("Topics, tools, projects…", "الموضوعات والأدوات والمشاريع…")"></textarea>
+                </div>
+
+                <fieldset class="clo-ai__levels" data-clo-for="generate" aria-describedby="cloAiLevels-error">
+                    <legend class="ui-label">@Html.T("Bloom's Taxonomy levels", "مستويات تصنيف بلوم")<span class="ui-label__required" aria-hidden="true">*</span></legend>
+                    @foreach (var level in OutcomeAssistantService.BloomLevels)
+                    {
+                        <label class="ui-check"><input type="checkbox" name="cloAiLevel" value="@level" checked> @LevelName(level)</label>
+                    }
+                    <p class="ui-error" id="cloAiLevels-error" hidden></p>
+                </fieldset>
+
+                <p class="ui-hint">@Html.T(
+                    "The course name, its CLOs and the text you enter are sent to Google Gemini. Do not enter student names, marks or confidential data.",
+                    "يُرسل اسم المقرر ومخرجاته والنص الذي تكتبه إلى Google Gemini. لا تُدخل أسماء الطلاب أو علاماتهم أو أي بيانات سرية.")</p>
+
+                <div class="clo-ai__status" id="cloAiStatus" role="status"></div>
+                <div class="clo-ai__results" id="cloAiResults"></div>
+            </div>
+
+            <div data-clo-view="confirm" class="clo-ai__view" hidden>
+                <h3 class="clo-ai__heading" id="cloAiConfirmTitle" tabindex="-1"></h3>
+                <p class="ui-hint">@Html.T("Check the text before you save it. AI suggestions may contain mistakes.", "راجع النص قبل حفظه. قد تحتوي اقتراحات الذكاء الاصطناعي على أخطاء.")</p>
+                <div class="clo-ai__results" id="cloAiConfirmList"></div>
+            </div>
+        </div>
+        <div class="ui-dialog__footer" data-clo-view="edit">
+            <button type="button" class="ui-btn ui-btn--secondary" id="cloAiRun"></button>
+            <button type="button" class="ui-btn ui-btn--primary" id="cloAiSave" disabled></button>
+        </div>
+        <div class="ui-dialog__footer" data-clo-view="confirm" hidden>
+            <button type="button" class="ui-btn ui-btn--secondary" id="cloAiBack">@Html.T("Back to editing", "العودة إلى التعديل")</button>
+            <button type="button" class="ui-btn ui-btn--primary" id="cloAiConfirm">@Html.T("Confirm and save", "تأكيد وحفظ")</button>
+        </div>
+    </dialog>
+}

@@ -157,6 +157,87 @@ namespace OBE.Migrations
                     b.ToTable("courses", (string)null);
                 });
 
+            modelBuilder.Entity("OBE.Models.CourseEnrollment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AcademicYear")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)")
+                        .HasColumnName("academic_year");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("int")
+                        .HasColumnName("course_id");
+
+                    b.Property<int>("CourseSectionId")
+                        .HasColumnType("int")
+                        .HasColumnName("course_section_id");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("OutOfProgram")
+                        .HasColumnType("bit")
+                        .HasColumnName("out_of_program");
+
+                    b.Property<int?>("OverrideByUserId")
+                        .HasColumnType("int")
+                        .HasColumnName("override_by_user_id");
+
+                    b.Property<string>("OverrideReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("override_reason");
+
+                    b.Property<string>("Semester")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("semester");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int")
+                        .HasColumnName("student_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OverrideByUserId");
+
+                    b.HasIndex("CourseSectionId", "CourseId", "AcademicYear", "Semester");
+
+                    b.HasIndex(new[] { "StudentId", "CourseId", "AcademicYear", "Semester" }, "UX_course_enrollments_student_course_term")
+                        .IsUnique()
+                        .HasFilter("[status] <> 'Withdrawn'");
+
+                    b.HasIndex(new[] { "StudentId", "CourseSectionId" }, "UX_course_enrollments_student_section")
+                        .IsUnique();
+
+                    b.ToTable("course_enrollments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_course_enrollments_override", "([out_of_program] = 0 AND [override_by_user_id] IS NULL AND [override_reason] IS NULL) OR ([out_of_program] = 1 AND [override_by_user_id] IS NOT NULL AND LEN([override_reason]) > 0)");
+
+                            t.HasCheckConstraint("CK_course_enrollments_status", "[status] IN ('Active', 'Withdrawn', 'Completed')");
+                        });
+                });
+
             modelBuilder.Entity("OBE.Models.CourseGoal", b =>
                 {
                     b.Property<int>("Id")
@@ -212,9 +293,13 @@ namespace OBE.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("CourseId")
+                    b.Property<int>("CourseId")
                         .HasColumnType("int")
                         .HasColumnName("course_id");
+
+                    b.Property<int?>("CourseSectionId")
+                        .HasColumnType("int")
+                        .HasColumnName("course_section_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -222,7 +307,11 @@ namespace OBE.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("(getdate())");
 
-                    b.Property<int?>("InstructorId")
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ended_at");
+
+                    b.Property<int>("InstructorId")
                         .HasColumnType("int")
                         .HasColumnName("instructor_id");
 
@@ -234,11 +323,81 @@ namespace OBE.Migrations
                     b.HasKey("Id")
                         .HasName("PK__course_i__3213E83FA3D86B8C");
 
+                    b.HasAlternateKey("Id", "CourseId")
+                        .HasName("AK_course_instructors_id_course_id");
+
                     b.HasIndex("CourseId");
 
                     b.HasIndex("InstructorId");
 
+                    b.HasIndex(new[] { "CourseSectionId" }, "UX_course_instructors_open_section")
+                        .IsUnique()
+                        .HasFilter("[ended_at] IS NULL AND [course_section_id] IS NOT NULL");
+
                     b.ToTable("course_instructors", (string)null);
+                });
+
+            modelBuilder.Entity("OBE.Models.CourseSection", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AcademicYear")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)")
+                        .HasColumnName("academic_year");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("int")
+                        .HasColumnName("course_id");
+
+                    b.Property<int>("CourseInstructorId")
+                        .HasColumnType("int")
+                        .HasColumnName("course_instructor_id");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("SectionNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("section_number");
+
+                    b.Property<string>("Semester")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("semester");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "CourseId", "AcademicYear", "Semester")
+                        .HasName("AK_course_sections_id_course_term");
+
+                    b.HasIndex("CourseInstructorId", "CourseId");
+
+                    b.HasIndex(new[] { "CourseId", "AcademicYear", "Semester", "SectionNumber" }, "UX_course_sections_course_term_number")
+                        .IsUnique();
+
+                    b.ToTable("course_sections", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_course_sections_academic_year", "[academic_year] LIKE '[0-9][0-9][0-9][0-9]/[0-9][0-9][0-9][0-9]'");
+
+                            t.HasCheckConstraint("CK_course_sections_section_number", "LEN([section_number]) > 0");
+
+                            t.HasCheckConstraint("CK_course_sections_semester", "[semester] IN ('First', 'Second', 'Summer')");
+                        });
                 });
 
             modelBuilder.Entity("OBE.Models.Program", b =>
@@ -511,6 +670,36 @@ namespace OBE.Migrations
                     b.Navigation("Program");
                 });
 
+            modelBuilder.Entity("OBE.Models.CourseEnrollment", b =>
+                {
+                    b.HasOne("OBE.Models.User", "OverrideByUser")
+                        .WithMany()
+                        .HasForeignKey("OverrideByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_course_enrollments_override_users");
+
+                    b.HasOne("OBE.Models.User", "Student")
+                        .WithMany("CourseEnrollments")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_course_enrollments_students");
+
+                    b.HasOne("OBE.Models.CourseSection", "CourseSection")
+                        .WithMany("Enrollments")
+                        .HasForeignKey("CourseSectionId", "CourseId", "AcademicYear", "Semester")
+                        .HasPrincipalKey("Id", "CourseId", "AcademicYear", "Semester")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_course_enrollments_course_sections");
+
+                    b.Navigation("CourseSection");
+
+                    b.Navigation("OverrideByUser");
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("OBE.Models.CourseGoal", b =>
                 {
                     b.HasOne("OBE.Models.Course", "Course")
@@ -527,17 +716,50 @@ namespace OBE.Migrations
                     b.HasOne("OBE.Models.Course", "Course")
                         .WithMany("CourseInstructors")
                         .HasForeignKey("CourseId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
                         .HasConstraintName("FK__course_in__cours__628FA481");
+
+                    b.HasOne("OBE.Models.CourseSection", "CourseSection")
+                        .WithMany("InstructorPeriods")
+                        .HasForeignKey("CourseSectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_course_instructors_course_sections");
 
                     b.HasOne("OBE.Models.User", "Instructor")
                         .WithMany("CourseInstructors")
                         .HasForeignKey("InstructorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
                         .HasConstraintName("FK__course_in__instr__6383C8BA");
 
                     b.Navigation("Course");
 
+                    b.Navigation("CourseSection");
+
                     b.Navigation("Instructor");
+                });
+
+            modelBuilder.Entity("OBE.Models.CourseSection", b =>
+                {
+                    b.HasOne("OBE.Models.Course", "Course")
+                        .WithMany("CourseSections")
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_course_sections_courses");
+
+                    b.HasOne("OBE.Models.CourseInstructor", "CourseInstructor")
+                        .WithMany("CourseSections")
+                        .HasForeignKey("CourseInstructorId", "CourseId")
+                        .HasPrincipalKey("Id", "CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_course_sections_course_instructors");
+
+                    b.Navigation("Course");
+
+                    b.Navigation("CourseInstructor");
                 });
 
             modelBuilder.Entity("OBE.Models.ProgramCourse", b =>
@@ -611,12 +833,26 @@ namespace OBE.Migrations
 
                     b.Navigation("CourseInstructors");
 
+                    b.Navigation("CourseSections");
+
                     b.Navigation("ProgramCourses");
                 });
 
             modelBuilder.Entity("OBE.Models.CourseGoal", b =>
                 {
                     b.Navigation("ProgramGoalCourseGoals");
+                });
+
+            modelBuilder.Entity("OBE.Models.CourseInstructor", b =>
+                {
+                    b.Navigation("CourseSections");
+                });
+
+            modelBuilder.Entity("OBE.Models.CourseSection", b =>
+                {
+                    b.Navigation("Enrollments");
+
+                    b.Navigation("InstructorPeriods");
                 });
 
             modelBuilder.Entity("OBE.Models.Program", b =>
@@ -639,6 +875,8 @@ namespace OBE.Migrations
 
             modelBuilder.Entity("OBE.Models.User", b =>
                 {
+                    b.Navigation("CourseEnrollments");
+
                     b.Navigation("CourseInstructors");
                 });
 #pragma warning restore 612, 618

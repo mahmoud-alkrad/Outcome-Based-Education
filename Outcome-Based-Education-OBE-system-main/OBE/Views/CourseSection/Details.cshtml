@@ -1,0 +1,242 @@
+@model SectionDetailsViewModel
+@using OBE.Validation
+@{
+    var s = Model.Section;
+    ViewData["Title"] = $"{s.CourseCode} · {Html.T("Section", "شعبة")} {s.SectionNumber}";
+    ViewData["Section"] = Html.T("Sections & enrollment", "الشعب والتسجيل");
+    ViewData["Description"] = Html.LocalName(s.CourseNameEn, s.CourseNameAr);
+    ViewData["PageHeader"] = true;
+}
+
+@section PageActions {
+    <a class="ui-btn ui-btn--secondary" asp-action="Index">@Html.T("All sections", "جميع الشعب")</a>
+    <button type="button" class="ui-btn ui-btn--primary" onclick="openEnroll()">
+        @Html.Icon("plus")<span>@Html.T("Enroll student", "تسجيل طالب")</span>
+    </button>
+}
+
+<partial name="_SectionSummary" model="s" />
+
+<section class="ui-card ui-datagrid ui-datagrid--auto" aria-label="@Html.T("Students of this section", "طلاب هذه الشعبة")">
+    <div class="ui-table-wrap">
+        <table class="ui-table ui-datagrid__table" id="studentsTable">
+            <caption class="ui-visually-hidden">@Html.T("Students", "الطلاب")</caption>
+            <thead>
+                <tr>
+                    <th scope="col" data-cell="title">@Html.T("Student", "الطالب")</th>
+                    <th scope="col" data-cell="meta">@Html.T("Email", "البريد الإلكتروني")</th>
+                    <th scope="col" data-cell="meta">@Html.T("Program", "البرنامج")</th>
+                    <th scope="col" data-cell="meta">@Html.T("Status", "الحالة")</th>
+                    <th scope="col" data-cell="meta">@Html.T("Enrolled", "تاريخ التسجيل")</th>
+                    <th scope="col" class="ui-table__actions"><span class="ui-visually-hidden">@Html.T("Actions", "الإجراءات")</span></th>
+                </tr>
+            </thead>
+            <tbody id="studentsTableBody"></tbody>
+        </table>
+    </div>
+    <div class="ui-pagination" id="studentPagination" hidden></div>
+</section>
+
+@if (Model.InstructorPeriods.Count > 0)
+{
+    <section class="ui-card" aria-labelledby="periods-title" style="margin-block-start:var(--space-6)">
+        <div class="ui-card__header">
+            <h2 class="ui-card__title" id="periods-title">@Html.T("Instructor history", "سجل المدرّسين")</h2>
+        </div>
+        <div class="ui-table-wrap">
+            <table class="ui-table">
+                <caption class="ui-visually-hidden">@Html.T("Instructor history", "سجل المدرّسين")</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">@Html.T("Instructor", "المدرّس")</th>
+                        <th scope="col">@Html.T("From", "من")</th>
+                        <th scope="col">@Html.T("To", "إلى")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var period in Model.InstructorPeriods)
+                    {
+                        <tr>
+                            <td><bdi>@Html.LocalName(period.NameEn, period.NameAr)</bdi></td>
+                            <td><bdi>@period.StartedAt?.ToString("yyyy-MM-dd")</bdi></td>
+                            <td>@if (period.EndedAt == null) { @Html.T("Current", "حتى الآن") } else { <bdi>@period.EndedAt.Value.ToString("yyyy-MM-dd")</bdi> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+<dialog class="ui-dialog" id="enrollModal" aria-labelledby="enrollTitle">
+    <form id="enrollForm" novalidate>
+        <div class="ui-dialog__header">
+            <h2 class="ui-dialog__title" id="enrollTitle">@Html.T("Enroll student", "تسجيل طالب")</h2>
+            <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-ui-dialog-close aria-label="@Html.T("Close", "إغلاق")">@Html.Icon("x")</button>
+        </div>
+        <div class="ui-dialog__body">
+            <div class="ui-alert ui-alert--danger" data-form-alert role="alert" hidden>
+                @Html.Icon("circle-x", "md")
+                <div class="ui-alert__body"></div>
+            </div>
+            <div class="ui-field">
+                <label class="ui-label" for="enrollStudent">@Html.T("Student", "الطالب")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                <select class="ui-select" id="enrollStudent" required aria-describedby="enrollStudent-error">
+                    <option value="">@(Model.AvailableStudents.Count == 0 ? Html.T("No students available", "لا يوجد طلاب متاحون") : Html.T("Choose a student", "اختر الطالب"))</option>
+                    @foreach (var st in Model.AvailableStudents)
+                    {
+                        <option value="@st.Id" data-in-program="@(st.InProgram ? "1" : "0")">@Html.LocalName(st.NameEn, st.NameAr) — @st.Email@(st.ProgramCode == null ? "" : $" ({st.ProgramCode})")</option>
+                    }
+                </select>
+                <p class="ui-error" id="enrollStudent-error" hidden></p>
+            </div>
+            <div id="outOfProgram" hidden>
+                <div class="ui-alert ui-alert--warning" style="margin-block-end:var(--space-4)">
+                    @Html.Icon("triangle-alert", "md")
+                    <div class="ui-alert__body">@Html.T("This course is not linked to the student's program. The exception, your name and the reason are recorded.", "هذا المقرر غير مرتبط ببرنامج الطالب. سيُسجَّل الاستثناء واسمك والسبب.")</div>
+                </div>
+                <div class="ui-field" style="margin-block-end:var(--space-4)">
+                    <label class="ui-check"><input type="checkbox" id="allowOutOfProgram" aria-describedby="allowOutOfProgram-error"> @Html.T("Enroll the student outside their program", "تسجيل الطالب خارج برنامجه")</label>
+                    <p class="ui-error" id="allowOutOfProgram-error" hidden></p>
+                </div>
+                <div class="ui-field">
+                    <label class="ui-label" for="overrideReason">@Html.T("Reason", "السبب")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                    <input class="ui-input" type="text" id="overrideReason" dir="auto" maxlength="500" autocomplete="off" aria-describedby="overrideReason-error">
+                    <p class="ui-error" id="overrideReason-error" hidden></p>
+                </div>
+            </div>
+        </div>
+        <div class="ui-dialog__footer">
+            <button type="button" class="ui-btn ui-btn--secondary" data-ui-dialog-close>@Html.T("Cancel", "إلغاء")</button>
+            <button type="submit" class="ui-btn ui-btn--primary" id="enrollBtn">@Html.T("Enroll", "تسجيل")</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog class="ui-dialog ui-dialog--sm" id="statusModal" aria-labelledby="statusTitle">
+    <form id="statusForm" novalidate>
+        <div class="ui-dialog__header">
+            <div>
+                <h2 class="ui-dialog__title" id="statusTitle">@Html.T("Change enrollment status", "تغيير حالة التسجيل")</h2>
+                <p class="ui-dialog__note" id="statusStudent" dir="auto"></p>
+            </div>
+            <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-ui-dialog-close aria-label="@Html.T("Close", "إغلاق")">@Html.Icon("x")</button>
+        </div>
+        <div class="ui-dialog__body">
+            <div class="ui-alert ui-alert--danger" data-form-alert role="alert" hidden>
+                @Html.Icon("circle-x", "md")
+                <div class="ui-alert__body"></div>
+            </div>
+            <fieldset class="ui-field" style="border:0;padding:0;margin:0">
+                <legend class="ui-label">@Html.T("Status", "الحالة")</legend>
+                @foreach (var status in EnrollmentStatuses.All)
+                {
+                    <label class="ui-check"><input type="radio" name="status" value="@status"> @Html.EnrollmentStatusName(status)</label>
+                }
+            </fieldset>
+            <p class="ui-hint">@Html.T("The record is kept in every status. After a withdrawal the student can enroll in another section of the course.", "يبقى السجل محفوظًا في جميع الحالات. بعد الانسحاب يمكن تسجيل الطالب في شعبة أخرى من المقرر.")</p>
+        </div>
+        <div class="ui-dialog__footer">
+            <button type="button" class="ui-btn ui-btn--secondary" data-ui-dialog-close>@Html.T("Cancel", "إلغاء")</button>
+            <button type="submit" class="ui-btn ui-btn--primary" id="saveStatusBtn">@Html.T("Save status", "حفظ الحالة")</button>
+        </div>
+    </form>
+</dialog>
+
+@section Scripts {
+<script>
+    const sectionId = @s.Id;
+    const students = @Html.Raw(Json.Serialize(Model.Students.Select(e => new { id = e.Id, nameEn = e.NameEn, nameAr = e.NameAr, email = e.Email, program = e.ProgramCode, status = e.Status, statusName = Html.EnrollmentStatusName(e.Status), tone = Html.EnrollmentStatusTone(e.Status), outOfProgram = e.OutOfProgram, reason = e.OverrideReason, byEn = e.OverrideByEn, byAr = e.OverrideByAr, createdAt = e.CreatedAt })));
+    let statusId = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        OBE.ui.createDataTable({
+            table: document.getElementById('studentsTable'),
+            tbody: document.getElementById('studentsTableBody'),
+            pagination: document.getElementById('studentPagination'),
+            renderRow,
+            empty: () => OBE.ui.emptyState({ icon: 'users', title: uiText('No students enrolled yet', 'لا يوجد طلاب مسجلون بعد') })
+        }).setItems(students);
+        document.getElementById('enrollStudent').addEventListener('change', showProgramWarning);
+        document.getElementById('enrollForm').addEventListener('submit', (e) => { e.preventDefault(); enroll(); });
+        document.getElementById('statusForm').addEventListener('submit', (e) => { e.preventDefault(); saveStatus(); });
+    });
+
+    function renderRow(e) {
+        const tr = document.createElement('tr');
+        const nameTd = nameCell(e.nameEn, e.nameAr);
+        if (e.outOfProgram) {
+            const note = document.createElement('span');
+            note.className = 'ui-cell-secondary';
+            note.dir = 'auto';
+            note.textContent = uiText('Outside their program: ', 'خارج برنامجه: ') + `${e.reason} (${localName(e.byEn, e.byAr)})`;
+            nameTd.appendChild(note);
+        }
+        const emailTd = textCell(e.email);
+        emailTd.dir = 'ltr';
+        const statusTd = document.createElement('td');
+        statusTd.appendChild(statusLabel(e.statusName, e.tone));
+        tr.append(nameTd, emailTd, textCell(e.program), statusTd, textCell(OBE.ui.formatDate(e.createdAt)),
+            rowActions([{ icon: 'pencil', text: uiText('Change status', 'تغيير الحالة'), label: uiText('Change status of ', 'تغيير حالة ') + localName(e.nameEn, e.nameAr), onClick: () => openStatus(e.id) }]));
+        return tr;
+    }
+
+    const isOutOfProgram = () => document.getElementById('enrollStudent').selectedOptions[0]?.dataset.inProgram === '0';
+
+    function showProgramWarning() {
+        document.getElementById('outOfProgram').hidden = !isOutOfProgram();
+    }
+
+    function openEnroll() {
+        const modal = document.getElementById('enrollModal');
+        document.getElementById('enrollForm').reset();
+        OBE.form.clear(modal);
+        showProgramWarning();
+        OBE.ui.openDialog(modal);
+    }
+
+    // These checks are for convenience; the server validates everything again.
+    async function enroll() {
+        const modal = document.getElementById('enrollModal');
+        OBE.form.clear(modal);
+        const student = document.getElementById('enrollStudent');
+        const allow = document.getElementById('allowOutOfProgram');
+        const reason = document.getElementById('overrideReason');
+        let valid = OBE.form.required(student);
+        if (isOutOfProgram()) {
+            if (!allow.checked) { OBE.form.invalid(allow, uiText('Confirm the exception to continue.', 'أكّد الاستثناء للمتابعة.')); valid = false; }
+            if (!OBE.form.required(reason)) valid = false;
+        }
+        if (!valid) { OBE.form.focusFirstInvalid(modal); return; }
+        const formData = new FormData();
+        formData.append('sectionId', sectionId);
+        formData.append('studentId', student.value);
+        if (isOutOfProgram()) {
+            formData.append('allowOutOfProgram', 'true');
+            formData.append('overrideReason', reason.value.trim());
+        }
+        await saveRecord({ url: '/CourseSection/EnrollStudent', formData, dialog: modal, button: document.getElementById('enrollBtn'), successTitle: uiText('Student enrolled', 'تم تسجيل الطالب') });
+    }
+
+    function openStatus(id) {
+        const e = students.find(x => x.id === id);
+        if (!e) return;
+        statusId = id;
+        const modal = document.getElementById('statusModal');
+        OBE.form.clear(modal);
+        document.getElementById('statusStudent').textContent = localName(e.nameEn, e.nameAr);
+        modal.querySelectorAll('input[name="status"]').forEach(i => { i.checked = i.value === e.status; });
+        OBE.ui.openDialog(modal, { initialFocus: 'input[name="status"]:checked' });
+    }
+
+    async function saveStatus() {
+        const modal = document.getElementById('statusModal');
+        const status = modal.querySelector('input[name="status"]:checked')?.value;
+        if (!status) return;
+        const formData = new FormData();
+        formData.append('id', statusId);
+        formData.append('status', status);
+        await saveRecord({ url: '/CourseSection/SetEnrollmentStatus', formData, dialog: modal, button: document.getElementById('saveStatusBtn'), successTitle: uiText('Status updated', 'تم تحديث الحالة') });
+    }
+</script>
+}

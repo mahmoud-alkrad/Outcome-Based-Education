@@ -23,6 +23,7 @@
   <!-- Assistant instructions: kept inside this folder, so the project builds without the repository's docs folder. -->
   <ItemGroup>
     <EmbeddedResource Include="Services\AssistantInstructions.md" LogicalName="OBE.AssistantInstructions.md" />
+    <EmbeddedResource Include="Services\OutcomeInstructions.md" LogicalName="OBE.OutcomeInstructions.md" />
   </ItemGroup>
 
 </Project>

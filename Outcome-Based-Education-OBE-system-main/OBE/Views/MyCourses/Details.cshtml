@@ -1,0 +1,39 @@
+@model StudentCourseDetails
+@{
+    ViewData["Title"] = $"{Model.CourseCode} · {Html.T("Course outcomes", "مخرجات المقرر")}";
+    ViewData["Section"] = Html.T("My courses", "مقرراتي");
+    ViewData["Description"] = Html.LocalName(Model.CourseNameEn, Model.CourseNameAr);
+    ViewData["PageHeader"] = true;
+    string OrDash(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+}
+
+@section PageActions {
+    <a class="ui-btn ui-btn--secondary" asp-action="Index">@Html.T("Back to my courses", "العودة إلى مقرراتي")</a>
+}
+
+<section class="ui-card" aria-label="@Html.T("Course details", "بيانات المقرر")" style="margin-block-end:var(--space-6)">
+    <div class="ui-card__body">
+        <dl class="ui-dl">
+            <dt>@Html.T("Course code", "رمز المقرر")</dt>
+            <dd><span class="ui-code">@OrDash(Model.CourseCode)</span></dd>
+            <dt>@Html.T("Course name (English)", "اسم المقرر (بالإنجليزية)")</dt>
+            <dd><bdi lang="en">@OrDash(Model.CourseNameEn)</bdi></dd>
+            <dt>@Html.T("Course name (Arabic)", "اسم المقرر (بالعربية)")</dt>
+            <dd><bdi lang="ar">@OrDash(Model.CourseNameAr)</bdi></dd>
+            <dt>@Html.T("Academic year", "العام الدراسي")</dt>
+            <dd><bdi>@Model.AcademicYear</bdi></dd>
+            <dt>@Html.T("Semester", "الفصل")</dt>
+            <dd>@Html.SemesterName(Model.Semester)</dd>
+            <dt>@Html.T("Section", "الشعبة")</dt>
+            <dd>@Model.SectionNumber</dd>
+            <dt>@Html.T("Instructor", "المدرّس")</dt>
+            <dd><bdi>@OrDash(Html.LocalName(Model.InstructorNameEn, Model.InstructorNameAr))</bdi></dd>
+            <dt>@Html.T("Enrollment status", "حالة التسجيل")</dt>
+            <dd><span class="ui-status ui-status--@Html.EnrollmentStatusTone(Model.Status)"><span class="ui-status__dot" aria-hidden="true"></span>@Html.EnrollmentStatusName(Model.Status)</span></dd>
+        </dl>
+    </div>
+</section>
+
+<section class="ui-card" aria-label="@Html.T("Course learning outcomes (CLOs)", "مخرجات تعلم المقرر (CLOs)")">
+    <partial name="_CourseOutcomes" model="Model.Outcomes" />
+</section>

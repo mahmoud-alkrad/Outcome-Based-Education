@@ -1,0 +1,80 @@
+@model StudentDashboardViewModel
+@{
+    var name = Html.LocalName(Model.NameEn, Model.NameAr);
+    var courses = Model.Courses;
+    ViewData["Title"] = Html.T("Student dashboard", "لوحة تحكم الطالب");
+    ViewData["Description"] = Html.T($"Welcome, {name}", $"مرحبًا، {name}");
+    ViewData["PageHeader"] = true;
+    var currentTable = new StudentCourseTable(Html.T("Current courses", "المقررات الحالية"), courses.Active);
+}
+
+<div class="ui-page-stack">
+    <section aria-label="@Html.T("My courses by status", "مقرراتي حسب الحالة")" class="ui-kpi-strip" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <a class="ui-kpi" asp-controller="MyCourses" asp-action="History" asp-fragment="active">
+            <div class="ui-kpi__label">@Html.T("Active courses", "المقررات النشطة")</div>
+            <div class="ui-kpi__value" data-count="active">@courses.Active.Count</div>
+        </a>
+        <a class="ui-kpi" asp-controller="MyCourses" asp-action="History" asp-fragment="completed">
+            <div class="ui-kpi__label">@Html.T("Completed courses", "المقررات المكتملة")</div>
+            <div class="ui-kpi__value" data-count="completed">@courses.Completed.Count</div>
+        </a>
+        <a class="ui-kpi" asp-controller="MyCourses" asp-action="History" asp-fragment="withdrawn">
+            <div class="ui-kpi__label">@Html.T("Withdrawn courses", "المقررات المنسحب منها")</div>
+            <div class="ui-kpi__value" data-count="withdrawn">@courses.Withdrawn.Count</div>
+        </a>
+    </section>
+
+    <section class="ui-card" aria-labelledby="current-title">
+        <div class="ui-card__header">
+            <h2 class="ui-card__title" id="current-title">@Html.T("Current courses", "المقررات الحالية")</h2>
+        </div>
+        @if (courses.Active.Count == 0)
+        {
+            <div class="ui-empty">
+                @Html.Icon("book-open", "xl")
+                <p class="ui-empty__title">@Html.T("You have no active courses", "لا توجد لديك مقررات نشطة")</p>
+                <p class="ui-empty__text">@Html.T("Your courses appear here once the administrator enrolls you.", "ستظهر مقرراتك هنا بعد أن يسجلك مسؤول النظام.")</p>
+            </div>
+        }
+        else
+        {
+            <partial name="_StudentCourseTable" model="currentTable" />
+        }
+    </section>
+
+    <section class="ui-card" aria-labelledby="links-title">
+        <div class="ui-card__header">
+            <h2 class="ui-card__title" id="links-title">@Html.T("Sections of the portal", "أقسام البوابة")</h2>
+        </div>
+        <ul class="ui-stack-list">
+            <li>
+                @Html.Icon("book-open")
+                <div class="ui-stack-list__main">
+                    <a class="ui-stack-list__title" asp-controller="MyCourses" asp-action="Index">@Html.T("My courses", "مقرراتي")</a>
+                    <div class="ui-stack-list__text">@Html.T("All your courses and their enrollment status.", "جميع مقرراتك وحالة التسجيل فيها.")</div>
+                </div>
+            </li>
+            <li>
+                @Html.Icon("list-checks")
+                <div class="ui-stack-list__main">
+                    <a class="ui-stack-list__title" asp-controller="MyCourses" asp-action="Outcomes">@Html.T("Learning outcomes", "مخرجات التعلم")</a>
+                    <div class="ui-stack-list__text">@Html.T("The learning outcomes (CLOs) of your active courses.", "مخرجات التعلم (CLOs) لمقرراتك النشطة.")</div>
+                </div>
+            </li>
+            <li>
+                @Html.Icon("circle-user")
+                <div class="ui-stack-list__main">
+                    <a class="ui-stack-list__title" asp-controller="MyProfile" asp-action="Index">@Html.T("My profile", "ملفي الشخصي")</a>
+                    <div class="ui-stack-list__text">@Html.T("Your name, email and program.", "اسمك وبريدك الإلكتروني وبرنامجك.")</div>
+                </div>
+            </li>
+            <li>
+                @Html.Icon("clipboard-list")
+                <div class="ui-stack-list__main">
+                    <a class="ui-stack-list__title" asp-controller="MyCourses" asp-action="History">@Html.T("Course history", "سجل المقررات")</a>
+                    <div class="ui-stack-list__text">@Html.T("Your active, completed and withdrawn courses.", "مقرراتك النشطة والمكتملة والمنسحب منها.")</div>
+                </div>
+            </li>
+        </ul>
+    </section>
+</div>

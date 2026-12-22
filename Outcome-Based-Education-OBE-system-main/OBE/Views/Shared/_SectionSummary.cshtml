@@ -1,0 +1,19 @@
+@model SectionRow
+<section class="ui-card" aria-label="@Html.T("Section details", "بيانات الشعبة")" style="margin-block-end:var(--space-6)">
+    <div class="ui-card__body">
+        <dl class="ui-dl">
+            <dt>@Html.T("Course", "المقرر")</dt>
+            <dd><span class="ui-code">@Model.CourseCode</span> <bdi>@Html.LocalName(Model.CourseNameEn, Model.CourseNameAr)</bdi></dd>
+            <dt>@Html.T("Section", "الشعبة")</dt>
+            <dd>@Model.SectionNumber</dd>
+            <dt>@Html.T("Academic year", "العام الدراسي")</dt>
+            <dd><bdi>@Model.AcademicYear</bdi></dd>
+            <dt>@Html.T("Semester", "الفصل")</dt>
+            <dd>@Html.SemesterName(Model.Semester)</dd>
+            <dt>@Html.T("Instructor", "المدرّس")</dt>
+            <dd><bdi>@Html.LocalName(Model.InstructorNameEn, Model.InstructorNameAr)</bdi>@(Model.AssignmentEnded ? " — " + Html.T("assignment ended", "انتهى التعيين") : "")</dd>
+            <dt>@Html.T("Active students", "الطلاب النشطون")</dt>
+            <dd>@Model.ActiveStudents</dd>
+        </dl>
+    </div>
+</section>

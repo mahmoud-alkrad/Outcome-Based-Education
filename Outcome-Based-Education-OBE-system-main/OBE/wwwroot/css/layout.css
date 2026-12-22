@@ -297,7 +297,7 @@
 }
 
 /* =====================================================================
-   Authentication shell (Login, Register) — Views/Shared/_LoginLayout.cshtml
+   Authentication shell (Login) — Views/Shared/_LoginLayout.cshtml
    Desktop: brand panel (inline-start) + form panel. Tablet/mobile: brand strip on top.
    ===================================================================== */
 .auth-body {

@@ -1,0 +1,48 @@
+@model StudentCourseTable
+@* The signed-in student's enrollments. Both course names are shown: the interface language first. *@
+<div class="ui-table-wrap">
+    <table class="ui-table ui-table--stack ui-table--student">
+        <caption class="ui-visually-hidden">@Model.Caption</caption>
+        <thead>
+            <tr>
+                <th scope="col">@Html.T("Code", "الرمز")</th>
+                <th scope="col">@Html.T("Course", "المقرر")</th>
+                <th scope="col">@Html.T("Instructor", "المدرّس")</th>
+                <th scope="col">@Html.T("Section", "الشعبة")</th>
+                <th scope="col">@Html.T("Academic year", "العام الدراسي")</th>
+                <th scope="col">@Html.T("Semester", "الفصل")</th>
+                <th scope="col">@Html.T("Status", "الحالة")</th>
+                <th scope="col" class="ui-table__actions"><span class="ui-visually-hidden">@Html.T("Actions", "الإجراءات")</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var c in Model.Rows)
+            {
+                var name = Html.LocalName(c.CourseNameEn, c.CourseNameAr);
+                var otherName = Html.IsArabicUi() ? c.CourseNameEn : c.CourseNameAr;
+                <tr>
+                    <td data-label="@Html.T("Code", "الرمز")"><span class="ui-code">@c.CourseCode</span></td>
+                    <td data-label="@Html.T("Course", "المقرر")">
+                        <span class="ui-cell-primary" dir="auto">@name</span>
+                        @if (!string.IsNullOrWhiteSpace(otherName) && otherName != name)
+                        {
+                            <span class="ui-cell-secondary" dir="auto">@otherName</span>
+                        }
+                    </td>
+                    <td data-label="@Html.T("Instructor", "المدرّس")"><bdi>@Html.LocalName(c.InstructorNameEn, c.InstructorNameAr)</bdi></td>
+                    <td data-label="@Html.T("Section", "الشعبة")"><bdi>@c.SectionNumber</bdi></td>
+                    <td data-label="@Html.T("Academic year", "العام الدراسي")"><bdi>@c.AcademicYear</bdi></td>
+                    <td data-label="@Html.T("Semester", "الفصل")">@Html.SemesterName(c.Semester)</td>
+                    <td data-label="@Html.T("Status", "الحالة")"><span class="ui-status ui-status--@Html.EnrollmentStatusTone(c.Status)"><span class="ui-status__dot" aria-hidden="true"></span>@Html.EnrollmentStatusName(c.Status)</span></td>
+                    <td class="ui-table__actions">
+                        @if (c.CanViewOutcomes)
+                        {
+                            <a class="ui-btn ui-btn--sm ui-btn--secondary" asp-controller="MyCourses" asp-action="Details" asp-route-id="@c.EnrollmentId"
+                               aria-label="@Html.T("View course outcomes of", "عرض مخرجات المقرر") @c.CourseCode · @c.SectionNumber">@Html.Icon("list-checks")<span>@Html.T("View Course Outcomes", "عرض مخرجات المقرر")</span></a>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

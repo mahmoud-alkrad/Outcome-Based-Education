@@ -1,0 +1,340 @@
+@model SectionsViewModel
+@using OBE.Validation
+@{
+    ViewData["Title"] = Html.T("Sections & enrollment", "الشعب والتسجيل");
+    ViewData["Section"] = Html.T("Administration", "الإدارة");
+    ViewData["Description"] = Html.T("Course sections, their instructors and their students.", "شعب المقررات ومدرّسوها وطلابها.");
+    ViewData["PageHeader"] = true;
+    var years = Model.Sections.Select(s => s.AcademicYear).Distinct().ToList();
+    var courses = Model.Sections.GroupBy(s => s.CourseId).Select(g => g.First()).OrderBy(s => s.CourseCode).ToList();
+}
+
+@section PageActions {
+    <button type="button" class="ui-btn ui-btn--primary" onclick="openCreateSection()">
+        @Html.Icon("plus")<span>@Html.T("Add section", "إضافة شعبة")</span>
+    </button>
+}
+
+<section class="ui-card ui-datagrid ui-datagrid--auto" aria-label="@Html.T("Sections list", "قائمة الشعب")">
+    <div class="ui-datagrid__toolbar" role="search" aria-label="@Html.T("Find sections", "البحث عن الشعب")">
+        <div class="ui-datagrid__field ui-datagrid__field--search">
+            <label class="ui-datagrid__label" for="searchInput">@Html.T("Search", "بحث")</label>
+            <div class="ui-input-group">
+                @Html.Icon("search")
+                <input class="ui-input" type="search" id="searchInput" placeholder="@Html.T("Course or instructor", "المقرر أو المدرّس")" autocomplete="off">
+            </div>
+        </div>
+        <div class="ui-datagrid__field">
+            <label class="ui-datagrid__label" for="courseFilter">@Html.T("Course", "المقرر")</label>
+            <select class="ui-select" id="courseFilter">
+                <option value="">@Html.T("All courses", "جميع المقررات")</option>
+                @foreach (var c in courses)
+                {
+                    <option value="@c.CourseId">@c.CourseCode — @Html.LocalName(c.CourseNameEn, c.CourseNameAr)</option>
+                }
+            </select>
+        </div>
+        <div class="ui-datagrid__field">
+            <label class="ui-datagrid__label" for="yearFilter">@Html.T("Academic year", "العام الدراسي")</label>
+            <select class="ui-select" id="yearFilter">
+                <option value="">@Html.T("All years", "جميع الأعوام")</option>
+                @foreach (var y in years)
+                {
+                    <option value="@y">@y</option>
+                }
+            </select>
+        </div>
+        <div class="ui-datagrid__field">
+            <label class="ui-datagrid__label" for="semesterFilter">@Html.T("Semester", "الفصل")</label>
+            <select class="ui-select" id="semesterFilter">
+                <option value="">@Html.T("All semesters", "جميع الفصول")</option>
+                @foreach (var s in AcademicTerms.Semesters)
+                {
+                    <option value="@s">@Html.SemesterName(s)</option>
+                }
+            </select>
+        </div>
+        <div class="ui-datagrid__summary">
+            <span id="sectionCount" aria-live="polite"></span>
+            <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" id="clearFiltersBtn" hidden>
+                @Html.Icon("x")<span>@Html.T("Clear filters", "مسح عوامل التصفية")</span>
+            </button>
+        </div>
+    </div>
+    <div class="ui-table-wrap">
+        <table class="ui-table ui-datagrid__table" id="sectionsTable">
+            <caption class="ui-visually-hidden">@Html.T("Sections", "الشعب")</caption>
+            <thead>
+                <tr>
+                    <th scope="col" data-cell="lead">@Html.T("Code", "الرمز")</th>
+                    <th scope="col" data-cell="title">@Html.T("Course", "المقرر")</th>
+                    <th scope="col" data-cell="meta">@Html.T("Section", "الشعبة")</th>
+                    <th scope="col" data-cell="meta">@Html.T("Academic year", "العام الدراسي")</th>
+                    <th scope="col" data-cell="meta">@Html.T("Semester", "الفصل")</th>
+                    <th scope="col" data-cell="meta">@Html.T("Instructor", "المدرّس")</th>
+                    <th scope="col" data-cell="meta">@Html.T("Active students", "الطلاب النشطون")</th>
+                    <th scope="col" class="ui-table__actions"><span class="ui-visually-hidden">@Html.T("Actions", "الإجراءات")</span></th>
+                </tr>
+            </thead>
+            <tbody id="sectionsTableBody"></tbody>
+        </table>
+    </div>
+    <div class="ui-pagination" id="sectionPagination" hidden></div>
+</section>
+
+@if (Model.UnusedAssignments.Count > 0)
+{
+    <section class="ui-card" aria-labelledby="assignments-title" style="margin-block-start:var(--space-6)">
+        <div class="ui-card__header">
+            <div>
+                <h2 class="ui-card__title" id="assignments-title">@Html.T("Course assignments without a section", "تعيينات على مقررات دون شعبة")</h2>
+                <p class="ui-card__subtitle">@Html.T("These assignments give no access to the course's CLOs until the instructor gets a section of the course.", "لا تمنح هذه التعيينات صلاحية على مخرجات المقرر حتى تُسند إلى المدرّس شعبة منه.")</p>
+            </div>
+        </div>
+        <ul class="ui-stack-list">
+            @foreach (var a in Model.UnusedAssignments)
+            {
+                <li>
+                    @Html.Icon("circle-user")
+                    <div class="ui-stack-list__main">
+                        <div class="ui-stack-list__title" dir="auto">@Html.LocalName(a.InstructorNameEn, a.InstructorNameAr)</div>
+                        <div class="ui-stack-list__text" dir="auto">@a.CourseCode — @Html.LocalName(a.CourseNameEn, a.CourseNameAr)@(string.IsNullOrWhiteSpace(a.Note) ? "" : $" · {a.Note}")</div>
+                    </div>
+                    <button type="button" class="ui-btn ui-btn--sm ui-btn--secondary" onclick="endAssignment(@a.Id)"
+                            aria-label="@Html.T("End the assignment of", "إنهاء تعيين") @Html.LocalName(a.InstructorNameEn, a.InstructorNameAr) — @a.CourseCode">@Html.T("End assignment", "إنهاء التعيين")</button>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+<dialog class="ui-dialog" id="sectionModal" aria-labelledby="sectionModalTitle" data-ui-dirty-guard>
+    <form id="sectionForm" novalidate>
+        <div class="ui-dialog__header">
+            <h2 class="ui-dialog__title" id="sectionModalTitle">@Html.T("Add section", "إضافة شعبة")</h2>
+            <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-ui-dialog-close aria-label="@Html.T("Close", "إغلاق")">@Html.Icon("x")</button>
+        </div>
+        <div class="ui-dialog__body">
+            <div class="ui-alert ui-alert--danger" data-form-alert role="alert" hidden>
+                @Html.Icon("circle-x", "md")
+                <div class="ui-alert__body"></div>
+            </div>
+            <div class="ui-field">
+                <label class="ui-label" for="sectionCourse">@Html.T("Course", "المقرر")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                <select class="ui-select" id="sectionCourse" required aria-describedby="sectionCourse-error">
+                    <option value="">@Html.T("Choose a course", "اختر المقرر")</option>
+                    @foreach (var c in Model.Courses)
+                    {
+                        <option value="@c.Id">@c.Code — @Html.LocalName(c.NameEn, c.NameAr)</option>
+                    }
+                </select>
+                <p class="ui-error" id="sectionCourse-error" hidden></p>
+            </div>
+            <div class="ui-form-grid">
+                <div class="ui-field">
+                    <label class="ui-label" for="sectionYear">@Html.T("Academic year", "العام الدراسي")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                    <input class="ui-input" type="text" id="sectionYear" dir="ltr" required maxlength="9" placeholder="2026/2027" autocomplete="off" aria-describedby="sectionYear-error">
+                    <p class="ui-error" id="sectionYear-error" hidden></p>
+                </div>
+                <div class="ui-field">
+                    <label class="ui-label" for="sectionSemester">@Html.T("Semester", "الفصل")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                    <select class="ui-select" id="sectionSemester" required aria-describedby="sectionSemester-error">
+                        <option value="">@Html.T("Choose a semester", "اختر الفصل")</option>
+                        @foreach (var s in AcademicTerms.Semesters)
+                        {
+                            <option value="@s">@Html.SemesterName(s)</option>
+                        }
+                    </select>
+                    <p class="ui-error" id="sectionSemester-error" hidden></p>
+                </div>
+                <div class="ui-field">
+                    <label class="ui-label" for="sectionNumber">@Html.T("Section number", "رقم الشعبة")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                    <input class="ui-input" type="text" id="sectionNumber" dir="auto" required maxlength="20" autocomplete="off" aria-describedby="sectionNumber-hint sectionNumber-error">
+                    <p class="ui-hint" id="sectionNumber-hint">@Html.T("For example 1 or A.", "مثل 1 أو A.")</p>
+                    <p class="ui-error" id="sectionNumber-error" hidden></p>
+                </div>
+                <div class="ui-field">
+                    <label class="ui-label" for="sectionInstructor">@Html.T("Instructor", "المدرّس")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                    <select class="ui-select" id="sectionInstructor" required aria-describedby="sectionInstructor-error">
+                        <option value="">@Html.T("Choose an instructor", "اختر المدرّس")</option>
+                        @foreach (var i in Model.Instructors)
+                        {
+                            <option value="@i.Id">@Html.LocalName(i.NameEn, i.NameAr) — @i.Email</option>
+                        }
+                    </select>
+                    <p class="ui-error" id="sectionInstructor-error" hidden></p>
+                </div>
+            </div>
+            <p class="ui-hint">@Html.T("The instructor can also manage the CLOs of this course.", "يستطيع المدرّس أيضًا إدارة مخرجات هذا المقرر.")</p>
+        </div>
+        <div class="ui-dialog__footer">
+            <button type="button" class="ui-btn ui-btn--secondary" data-ui-dialog-close>@Html.T("Cancel", "إلغاء")</button>
+            <button type="submit" class="ui-btn ui-btn--primary" id="saveSectionBtn">@Html.T("Create section", "إنشاء الشعبة")</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog class="ui-dialog ui-dialog--sm" id="instructorModal" aria-labelledby="instructorTitle">
+    <form id="instructorForm" novalidate>
+        <div class="ui-dialog__header">
+            <div>
+                <h2 class="ui-dialog__title" id="instructorTitle">@Html.T("Change instructor", "تغيير المدرّس")</h2>
+                <p class="ui-dialog__note" id="instructorSection" dir="auto"></p>
+            </div>
+            <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-ui-dialog-close aria-label="@Html.T("Close", "إغلاق")">@Html.Icon("x")</button>
+        </div>
+        <div class="ui-dialog__body">
+            <div class="ui-alert ui-alert--danger" data-form-alert role="alert" hidden>
+                @Html.Icon("circle-x", "md")
+                <div class="ui-alert__body"></div>
+            </div>
+            <div class="ui-field">
+                <label class="ui-label" for="newInstructor">@Html.T("Instructor", "المدرّس")</label>
+                <select class="ui-select" id="newInstructor" aria-describedby="newInstructor-hint">
+                    @foreach (var i in Model.Instructors)
+                    {
+                        <option value="@i.Id">@Html.LocalName(i.NameEn, i.NameAr) — @i.Email</option>
+                    }
+                </select>
+                <p class="ui-hint" id="newInstructor-hint">@Html.T("The previous instructor no longer sees this section and keeps access to the course's CLOs only if they teach another section of it. Their period stays in the section's history.", "لن يرى المدرّس السابق هذه الشعبة، ويحتفظ بصلاحية مخرجات المقرر فقط إذا كان يدرّس شعبة أخرى منه. تبقى فترته محفوظة في سجل الشعبة.")</p>
+            </div>
+        </div>
+        <div class="ui-dialog__footer">
+            <button type="button" class="ui-btn ui-btn--secondary" data-ui-dialog-close>@Html.T("Cancel", "إلغاء")</button>
+            <button type="submit" class="ui-btn ui-btn--primary" id="saveInstructorBtn">@Html.T("Save instructor", "حفظ المدرّس")</button>
+        </div>
+    </form>
+</dialog>
+
+@section Scripts {
+<script>
+    const sections = @Html.Raw(Json.Serialize(Model.Sections.Select(s => new { id = s.Id, courseId = s.CourseId, code = s.CourseCode, nameEn = s.CourseNameEn, nameAr = s.CourseNameAr, year = s.AcademicYear, semester = s.Semester, semesterName = Html.SemesterName(s.Semester), number = s.SectionNumber, instructorId = s.InstructorId, instructorEn = s.InstructorNameEn, instructorAr = s.InstructorNameAr, assignmentId = s.AssignmentId, ended = s.AssignmentEnded, history = s.HasInstructorHistory, active = s.ActiveStudents, enrollments = s.Enrollments })));
+    let instructorSectionId = null;
+    let table;
+
+    const sectionLabel = s => `${s.code ?? ''} · ${uiText('Section', 'شعبة')} ${s.number} · ${s.year} ${s.semesterName}`;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        table = OBE.ui.createDataTable({
+            table: document.getElementById('sectionsTable'),
+            tbody: document.getElementById('sectionsTableBody'),
+            pagination: document.getElementById('sectionPagination'),
+            count: document.getElementById('sectionCount'),
+            search: document.getElementById('searchInput'),
+            clearButton: document.getElementById('clearFiltersBtn'),
+            searchText: s => [s.code, s.nameEn, s.nameAr, s.number, s.instructorEn, s.instructorAr].join(' '),
+            filters: [
+                { el: document.getElementById('courseFilter'), test: (s, v) => String(s.courseId) === v },
+                { el: document.getElementById('yearFilter'), test: (s, v) => s.year === v },
+                { el: document.getElementById('semesterFilter'), test: (s, v) => s.semester === v }
+            ],
+            countText: (shown, total) => shown === total ? uiText(`${total} ${enPlural(total, 'section', 'sections')}`, `${total} شعبة`) : uiText(`${shown} of ${total} ${enPlural(total, 'section', 'sections')}`, `${shown} من ${total} شعبة`),
+            renderRow,
+            empty: () => OBE.ui.emptyState({ icon: 'clipboard-list', title: uiText('No sections yet', 'لا توجد شعب بعد'), text: uiText('Add a section, then enroll students in it.', 'أضف شعبة، ثم سجّل الطلاب فيها.') }),
+            noResults: () => OBE.ui.emptyState({ icon: 'search', title: uiText('No matching sections', 'لا توجد شعب مطابقة'), action: { label: uiText('Clear filters', 'مسح عوامل التصفية'), onClick: () => table.resetFilters() } })
+        });
+        table.setItems(sections);
+        document.getElementById('sectionForm').addEventListener('submit', (e) => { e.preventDefault(); createSection(); });
+        document.getElementById('instructorForm').addEventListener('submit', (e) => { e.preventDefault(); saveInstructor(); });
+    });
+
+    function renderRow(s) {
+        const tr = document.createElement('tr');
+        const label = sectionLabel(s);
+        const yearTd = textCell(s.year);
+        yearTd.dir = 'ltr';
+        const instructorTd = textCell(localName(s.instructorEn, s.instructorAr));
+        if (s.ended) {
+            const note = document.createElement('span');
+            note.className = 'ui-cell-secondary';
+            note.textContent = uiText('Assignment ended', 'انتهى التعيين');
+            instructorTd.appendChild(note);
+        }
+        tr.append(gridCodeCell(s.code), nameCell(s.nameEn, s.nameAr), textCell(s.number), yearTd, textCell(s.semesterName),
+            instructorTd, textCell(String(s.active)));
+        const actions = [
+            { icon: 'users', text: uiText('Students', 'الطلاب'), label: uiText('Students of ', 'طلاب ') + label, onClick: () => { window.location.href = '/CourseSection/Details/' + s.id; } },
+            { icon: 'pencil', label: uiText('Change instructor of ', 'تغيير مدرّس ') + label, tooltip: uiText('Change instructor', 'تغيير المدرّس'), onClick: () => openInstructor(s.id) }
+        ];
+        if (!s.ended) {
+            actions.push({ icon: 'x', label: uiText('End the instructor assignment of ', 'إنهاء تعيين مدرّس ') + label, tooltip: uiText('End assignment', 'إنهاء التعيين'), onClick: () => endAssignment(s.assignmentId) });
+        }
+        // The server refuses to delete a section with enrollment records or an instructor history; the action is not offered.
+        if (s.enrollments === 0 && !s.history) {
+            actions.push({ icon: 'trash-2', danger: true, separated: true, label: uiText('Delete ', 'حذف ') + label, tooltip: uiText('Delete', 'حذف'), onClick: () => deleteSection(s.id) });
+        }
+        tr.append(rowActions(actions));
+        return tr;
+    }
+
+    function openCreateSection() {
+        const modal = document.getElementById('sectionModal');
+        document.getElementById('sectionForm').reset();
+        OBE.form.clear(modal);
+        OBE.ui.openDialog(modal);
+    }
+
+    // These checks are for convenience; the server validates everything again.
+    async function createSection() {
+        const modal = document.getElementById('sectionModal');
+        OBE.form.clear(modal);
+        const field = id => document.getElementById(id);
+        const fields = ['sectionCourse', 'sectionYear', 'sectionSemester', 'sectionNumber', 'sectionInstructor'].map(field);
+        let valid = fields.map(f => OBE.form.required(f)).every(Boolean);
+        const year = field('sectionYear').value.trim().match(/^(\d{4})\/(\d{4})$/);
+        if (field('sectionYear').value.trim() && !(year && Number(year[2]) === Number(year[1]) + 1)) {
+            OBE.form.invalid(field('sectionYear'), uiText('Use two consecutive years, e.g. 2026/2027.', 'استخدم سنتين متتاليتين، مثل 2026/2027.'));
+            valid = false;
+        }
+        if (!valid) { OBE.form.focusFirstInvalid(modal); return; }
+        const formData = new FormData();
+        formData.append('courseId', field('sectionCourse').value);
+        formData.append('academicYear', field('sectionYear').value.trim());
+        formData.append('semester', field('sectionSemester').value);
+        formData.append('sectionNumber', field('sectionNumber').value.trim());
+        formData.append('instructorId', field('sectionInstructor').value);
+        await saveRecord({ url: '/CourseSection/CreateSection', formData, dialog: modal, button: field('saveSectionBtn'), successTitle: uiText('Section created', 'تم إنشاء الشعبة') });
+    }
+
+    function openInstructor(id) {
+        const s = sections.find(x => x.id === id);
+        if (!s) return;
+        instructorSectionId = id;
+        const modal = document.getElementById('instructorModal');
+        OBE.form.clear(modal);
+        document.getElementById('instructorSection').textContent = sectionLabel(s);
+        document.getElementById('newInstructor').value = String(s.instructorId);
+        OBE.ui.openDialog(modal);
+    }
+
+    async function saveInstructor() {
+        const modal = document.getElementById('instructorModal');
+        const formData = new FormData();
+        formData.append('sectionId', instructorSectionId);
+        formData.append('instructorId', document.getElementById('newInstructor').value);
+        await saveRecord({ url: '/CourseSection/AssignInstructor', formData, dialog: modal, button: document.getElementById('saveInstructorBtn'), successTitle: uiText('Instructor updated', 'تم تحديث المدرّس') });
+    }
+
+    async function deleteSection(id) {
+        const s = sections.find(x => x.id === id);
+        await deleteRecord({
+            url: '/CourseSection/DeleteSection', id,
+            title: uiText('Delete section?', 'حذف الشعبة؟'),
+            message: uiText(`${sectionLabel(s)} will be permanently deleted.`, `ستُحذف ${sectionLabel(s)} نهائيًا.`),
+            successTitle: uiText('Section deleted', 'تم حذف الشعبة')
+        });
+    }
+
+    async function endAssignment(id) {
+        const confirmed = await OBE.ui.confirm({
+            title: uiText('End assignment?', 'إنهاء التعيين؟'),
+            message: uiText('The instructor no longer sees the section, and can manage the course\'s CLOs only if they teach another section of it. The record is kept, and the end date cannot be changed.', 'لن يرى المدرّس الشعبة بعد ذلك، ولن يستطيع إدارة مخرجات المقرر إلا إذا كان يدرّس شعبة أخرى منه. يبقى السجل محفوظًا ولا يمكن تغيير تاريخ الانتهاء.'),
+            confirmLabel: uiText('End assignment', 'إنهاء التعيين'), cancelLabel: uiText('Cancel', 'إلغاء'), danger: true
+        });
+        if (!confirmed) return;
+        const formData = new FormData();
+        formData.append('id', id);
+        await saveRecord({ url: '/CourseSection/EndAssignment', formData, successTitle: uiText('Assignment ended', 'تم إنهاء التعيين') });
+    }
+</script>
+}

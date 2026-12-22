@@ -1,0 +1,22 @@
+@model IReadOnlyList<StudentCourseRow>
+@{
+    ViewData["Title"] = Html.T("My courses", "مقرراتي");
+    ViewData["Description"] = Html.T("The courses you are enrolled in and your enrollment status. Outcomes are available for active enrollments.", "المقررات المسجل فيها وحالة تسجيلك. تتاح المخرجات للتسجيلات النشطة.");
+    ViewData["PageHeader"] = true;
+    var table = new StudentCourseTable(Html.T("My courses", "مقرراتي"), Model);
+}
+
+<section class="ui-card" aria-label="@Html.T("My courses", "مقرراتي")">
+    @if (Model.Count == 0)
+    {
+        <div class="ui-empty">
+            @Html.Icon("graduation-cap", "xl")
+            <p class="ui-empty__title">@Html.T("You are not enrolled in any course yet", "لست مسجلًا في أي مقرر بعد")</p>
+            <p class="ui-empty__text">@Html.T("Your courses appear here once the administrator enrolls you.", "ستظهر مقرراتك هنا بعد أن يسجلك مسؤول النظام.")</p>
+        </div>
+    }
+    else
+    {
+        <partial name="_StudentCourseTable" model="table" />
+    }
+</section>

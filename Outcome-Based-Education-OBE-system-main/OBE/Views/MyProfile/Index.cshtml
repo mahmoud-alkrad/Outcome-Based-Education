@@ -1,0 +1,38 @@
+@model StudentProfile
+@{
+    ViewData["Title"] = Html.T("My profile", "ملفي الشخصي");
+    ViewData["Description"] = Html.T("Your account data. Contact the administrator to correct it.", "بيانات حسابك. تواصل مع مسؤول النظام لتصحيحها.");
+    ViewData["PageHeader"] = true;
+    string OrDash(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+    var programName = Html.LocalName(Model.ProgramNameEn, Model.ProgramNameAr);
+}
+
+<section class="ui-card" aria-label="@Html.T("My profile", "ملفي الشخصي")">
+    <div class="ui-card__body">
+        <dl class="ui-dl">
+            <dt>@Html.T("Name (English)", "الاسم (بالإنجليزية)")</dt>
+            <dd><bdi lang="en">@OrDash(Model.NameEn)</bdi></dd>
+            <dt>@Html.T("Name (Arabic)", "الاسم (بالعربية)")</dt>
+            <dd><bdi lang="ar">@OrDash(Model.NameAr)</bdi></dd>
+            <dt>@Html.T("Email", "البريد الإلكتروني")</dt>
+            <dd style="overflow-wrap:anywhere"><bdi>@Model.Email</bdi></dd>
+            <dt>@Html.T("Role", "الدور")</dt>
+            <dd>@Html.T("Student", "طالب")</dd>
+            <dt>@Html.T("Program", "البرنامج")</dt>
+            <dd>
+                @if (Model.ProgramCode == null && programName.Length == 0)
+                {
+                    @:—
+                }
+                else
+                {
+                    <span class="ui-code">@Model.ProgramCode</span> <bdi>@programName</bdi>
+                }
+            </dd>
+            <dt>@Html.T("Account status", "حالة الحساب")</dt>
+            <dd>@(Model.IsActive ? Html.T("Active", "نشط") : Html.T("Inactive", "غير نشط"))</dd>
+            <dt>@Html.T("Account created", "تاريخ إنشاء الحساب")</dt>
+            <dd><bdi>@(Model.CreatedAt?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "—")</bdi></dd>
+        </dl>
+    </div>
+</section>

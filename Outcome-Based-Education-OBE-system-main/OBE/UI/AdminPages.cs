@@ -7,6 +7,7 @@ namespace OBE.UI
         public string? NameEn { get; init; }
         public string? NameAr { get; init; }
         public string? Email { get; init; }
+        /// <summary>Canonical role, or null when the stored value is empty or unknown (such an account cannot sign in).</summary>
         public string? Role { get; init; }
         public bool IsActive { get; init; }
         public string? ProgramCode { get; init; }
@@ -17,6 +18,8 @@ namespace OBE.UI
     {
         public IReadOnlyList<UserRow> Users { get; init; } = Array.Empty<UserRow>();
         public int CurrentUserId { get; init; }
+        /// <summary>Programs offered in the "Add user" form.</summary>
+        public IReadOnlyList<ProgramOption> Programs { get; init; } = Array.Empty<ProgramOption>();
     }
 
     /// <summary>Read-only CLO–PLO matrix for one program.</summary>

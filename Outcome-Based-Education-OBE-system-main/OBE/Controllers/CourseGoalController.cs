@@ -29,6 +29,11 @@ namespace OBE.Controllers
             "This course goal (CLO) cannot be moved to this course because it is mapped to program goals (PLOs) of a program the course is not linked to. Remove those mappings first, or link the course to those programs. / " +
             "لا يمكن نقل هدف المقرر (CLO) إلى هذا المقرر لأنه مرتبط بأهداف (PLOs) برنامج غير مرتبط بهذا المقرر. يرجى إزالة هذه الارتباطات أولاً، أو ربط المقرر بتلك البرامج.";
 
+        // O18: returned when an instructor asks to delete a CLO that is mapped to PLOs.
+        private const string MappedCourseGoalDeleteMessage =
+            "This course goal (CLO) cannot be deleted because it is mapped to one or more program goals (PLOs). Contact the system administrator. / " +
+            "لا يمكن حذف هدف المقرر (CLO) لأنه مرتبط بهدف برنامج (PLO) واحد أو أكثر. يرجى التواصل مع مسؤول النظام.";
+
         // OBE-15 / OBE-13: same rule for create and update (the form requires course, code and both descriptions).
         // Returns an error response, or null when valid.
         private IActionResult? ValidateCourseGoal(CourseGoalInput courseGoal)
@@ -49,10 +54,12 @@ namespace OBE.Controllers
             return null;
         }
 
+        // O20: every action below is limited to the courses assigned to the instructor (CourseAssignmentScope);
+        // an administrator is not limited. The check is on the server, whatever id or CourseId the request carries.
         public IActionResult GetCourseGoals()
         {
-          var courseGoals = _db.CourseGoals.Include(x=>x.Course).ToList();
-            ViewBag.Course = _db.Courses.ToList();
+            var courseGoals = CourseAssignmentScope.CourseGoalsFor(_db, User).Include(x => x.Course).ToList();
+            ViewBag.Course = CourseAssignmentScope.CoursesFor(_db, User).ToList();
             return View(courseGoals);
         }
         [HttpPost]
@@ -66,6 +73,10 @@ namespace OBE.Controllers
             if (invalid != null)
             {
                 return invalid;
+            }
+            if (!CourseAssignmentScope.CanManageCourseGoals(_db, User, courseGoal.CourseId))
+            {
+                return Forbid();
             }
             // OBE-12: copy only the allowed fields. Id, timestamps and nested Course/Program/ProgramGoal links
             // can no longer be posted (the bound entity graph used to be inserted as is).
@@ -105,6 +116,13 @@ namespace OBE.Controllers
             if (existingCourseGoal == null)
             {
                 return NotFound("Course goal not found.");
+            }
+            // O20: both the CLO's stored course and the requested one, so a CLO can be neither taken from nor moved to
+            // a course that is not assigned to the instructor.
+            if (!CourseAssignmentScope.CanManageCourseGoals(_db, User, existingCourseGoal.CourseId)
+                || !CourseAssignmentScope.CanManageCourseGoals(_db, User, courseGoal.CourseId))
+            {
+                return Forbid();
             }
             // NEW-03 (Phase 16.4, IP16-D2): a CLO may only be mapped to PLOs of programs explicitly linked to its course.
             // A mapped CLO can therefore move only to a course linked (program_courses) to every program of its mapped
@@ -153,6 +171,16 @@ namespace OBE.Controllers
             if (courseGoal == null)
             {
                 return NotFound("Course goal not found.");
+            }
+            if (!CourseAssignmentScope.CanManageCourseGoals(_db, User, courseGoal.CourseId))
+            {
+                return Forbid();
+            }
+            // O18: instructors do not manage CLO-PLO mappings, and the database removes a CLO's mappings with it (cascade).
+            // So only an administrator may delete a mapped CLO.
+            if (!User.IsInRole(AppRoles.Admin) && _db.ProgramGoalCourseGoals.Any(m => m.CourseGoalId == id))
+            {
+                return Conflict(MappedCourseGoalDeleteMessage);
             }
             _db.CourseGoals.Remove(courseGoal);
             // OBE-17: a database refusal is logged server-side; the client gets a generic message.

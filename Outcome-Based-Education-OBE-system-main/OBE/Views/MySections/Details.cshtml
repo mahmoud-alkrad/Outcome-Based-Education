@@ -1,0 +1,51 @@
+@model SectionDetailsViewModel
+@{
+    var s = Model.Section;
+    ViewData["Title"] = $"{s.CourseCode} · {Html.T("Section", "شعبة")} {s.SectionNumber}";
+    ViewData["Section"] = Html.T("My sections", "شعبي");
+    ViewData["Description"] = Html.LocalName(s.CourseNameEn, s.CourseNameAr);
+    ViewData["PageHeader"] = true;
+}
+
+@section PageActions {
+    <a class="ui-btn ui-btn--secondary" asp-action="Index">@Html.T("My sections", "شعبي")</a>
+}
+
+<partial name="_SectionSummary" model="s" />
+
+<section class="ui-card" aria-label="@Html.T("Students of this section", "طلاب هذه الشعبة")">
+    @if (Model.Students.Count == 0)
+    {
+        <div class="ui-empty">
+            @Html.Icon("users", "xl")
+            <p class="ui-empty__title">@Html.T("No students enrolled yet", "لا يوجد طلاب مسجلون بعد")</p>
+        </div>
+    }
+    else
+    {
+        <div class="ui-table-wrap">
+            <table class="ui-table">
+                <caption class="ui-visually-hidden">@Html.T("Students", "الطلاب")</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">@Html.T("Student", "الطالب")</th>
+                        <th scope="col">@Html.T("Email", "البريد الإلكتروني")</th>
+                        <th scope="col">@Html.T("Program", "البرنامج")</th>
+                        <th scope="col">@Html.T("Status", "الحالة")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in Model.Students)
+                    {
+                        <tr>
+                            <td dir="auto">@Html.LocalName(e.NameEn, e.NameAr)</td>
+                            <td><bdi>@e.Email</bdi></td>
+                            <td>@e.ProgramCode</td>
+                            <td><span class="ui-status ui-status--@Html.EnrollmentStatusTone(e.Status)"><span class="ui-status__dot" aria-hidden="true"></span>@Html.EnrollmentStatusName(e.Status)</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

@@ -69,7 +69,6 @@ public static class CurriculumImportPlanner
         else if (seRows[0].NameAr != CurriculumImportManifest.ProgramNameAr || seRows[0].NameEn != CurriculumImportManifest.ProgramNameEn)
             Error("E-SE-CSV", null, "programs.csv SE names differ from the approved PG1 names.");
 
-        // Duplicates.
         foreach (var g in src.Courses.GroupBy(c => c.Code.Trim().ToUpperInvariant()).Where(g => g.Count() > 1))
             Error("E-DUP-CODE", g.Key, $"Code {g.Key} appears {g.Count()} times in courses.csv.");
         foreach (var g in src.Names.GroupBy(n => n.Code.Trim().ToUpperInvariant()).Where(g => g.Count() > 1))

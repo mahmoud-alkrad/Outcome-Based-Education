@@ -17,7 +17,7 @@
                 </p>
             }
             <div class="ui-empty__actions">
-                <a class="ui-btn ui-btn--primary" href="/Home/Index">@Html.T("Go to dashboard", "الذهاب إلى لوحة المعلومات")</a>
+                <a class="ui-btn ui-btn--primary" asp-controller="Home" asp-action="@AppRoles.HomeAction(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value)">@Html.T("Go to home page", "الذهاب إلى الصفحة الرئيسية")</a>
             </div>
         </div>
     </div>

@@ -1,12 +1,16 @@
 @{
     // OBE-01: user name and role come from the authenticated cookie claims.
-    var userName = User.Identity?.Name;
-    // Display only: the test administrator account is shown as "Admin". The account and its claims are unchanged.
-    if (userName == "Phase 13.5 Test Admin") userName = "Admin";
+    // The name follows the interface language; a session without the Arabic name claim shows the English name.
+    var userName = Html.LocalName(User.Identity?.Name, User.FindFirst(OBE.Controllers.UserController.NameArClaimType)?.Value);
     var RoleUser = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
     var isSignedIn = User.Identity?.IsAuthenticated == true;
     // Navigation shows the Users & roles item to administrators only (UI only; the controller enforces AdminOnly).
     var isAdmin = isSignedIn && (await AuthorizationService.AuthorizeAsync(User, AppPolicies.AdminOnly)).Succeeded;
+    // Curriculum and outcome pages: same policy as their controllers (UI only).
+    var isStaff = isSignedIn && (await AuthorizationService.AuthorizeAsync(User, AppPolicies.AdminOrInstructor)).Succeeded;
+    // The AI assistant: every role except Student (UI only; AssistantController enforces it).
+    var canUseAssistant = isSignedIn && (await AuthorizationService.AuthorizeAsync(User, AppPolicies.AssistantUsers)).Succeeded;
+    var homeAction = AppRoles.HomeAction(RoleUser);
     // U-02: highlight the sidebar item of the current section (was hard-coded on PLOs).
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
     bool IsCurrent(string controller) =>
@@ -15,7 +19,10 @@
     string? NavCurrent(string controller) => IsCurrent(controller) ? "page" : null;
     // Home hosts the dashboard and also Error and Privacy; only the dashboard itself is marked current.
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
-    string? DashboardCurrent() => IsCurrent("Home") && string.Equals(currentAction, "Index", StringComparison.OrdinalIgnoreCase) ? "page" : null;
+    string? DashboardCurrent() => IsCurrent("Home") && string.Equals(currentAction, homeAction, StringComparison.OrdinalIgnoreCase) ? "page" : null;
+    // The student pages share one controller, so the item is found by its action.
+    string? MyCoursesCurrent(params string[] actions) =>
+        IsCurrent("MyCourses") && actions.Contains(currentAction, StringComparer.OrdinalIgnoreCase) ? "page" : null;
 
     // Design system: initials for the avatar (display only).
     string Initials(string? name)
@@ -33,6 +40,8 @@
     {
         AppRoles.Admin => Html.T("Administrator", "مسؤول النظام"),
         AppRoles.Instructor => Html.T("Instructor", "عضو هيئة تدريس"),
+        AppRoles.Student => Html.T("Student", "طالب"),
+        AppRoles.ProgramCoordinator => Html.T("Program coordinator", "منسق برنامج"),
         _ => RoleUser
     };
     var isArabic = Html.IsArabicUi();
@@ -74,12 +83,18 @@
     <link rel="stylesheet" href="~/css/base.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/components.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/ai-assistant.css" asp-append-version="true" />
+    @if (canUseAssistant)
+    {
+        <link rel="stylesheet" href="~/css/ai-assistant.css" asp-append-version="true" />
+    }
     @* Shared page helpers (getAntiForgeryToken, safeCell, actionButton, actionsCell, showRequestError, obeIcon, uiText).
        Loaded synchronously, as the former inline script was, so they exist before any view script runs. *@
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/obe-ui.js" asp-append-version="true" defer></script>
-    <script src="~/js/ai-assistant.js" asp-append-version="true" defer></script>
+    @if (canUseAssistant)
+    {
+        <script src="~/js/ai-assistant.js" asp-append-version="true" defer></script>
+    }
 </head>
 <body class="app-body">
     <a class="ui-skip-link" href="#content">@Html.T("Skip to main content", "انتقل إلى المحتوى الرئيسي")</a>
@@ -102,7 +117,7 @@
     <div class="app-overlay" id="sidebarOverlay" aria-hidden="true"></div>
 
     <aside class="app-sidebar" id="sidebar" aria-label="@Html.T("Main navigation", "التنقل الرئيسي")">
-        <a class="app-brand" asp-action="Index" asp-controller="Home">
+        <a class="app-brand" asp-action="@homeAction" asp-controller="Home">
             <span class="app-brand__mark" aria-hidden="true">OBE</span>
             <span class="app-brand__text">
                 <span class="app-brand__name">@productName</span>
@@ -111,42 +126,78 @@
         </a>
 
         <nav class="app-nav" aria-label="@Html.T("Main", "الرئيسية")">
-            <a class="app-nav__item" data-rail-tip aria-current="@DashboardCurrent()" asp-action="Index" asp-controller="Home">
+            <a class="app-nav__item" data-rail-tip aria-current="@DashboardCurrent()" asp-action="@homeAction" asp-controller="Home">
                 @Html.Icon("layout-dashboard", "md")
-                <span>@Html.T("Dashboard", "لوحة المعلومات")</span>
+                <span>@(isStaff ? Html.T("Dashboard", "لوحة المعلومات") : Html.T("Home", "الرئيسية"))</span>
             </a>
 
-            <div class="app-nav__group" aria-hidden="true">@Html.T("Curriculum", "الخطط الدراسية")</div>
-            <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("Program")" asp-action="GetProgram" asp-controller="Program">
-                @Html.Icon("graduation-cap", "md")
-                <span>@Html.T("Programs", "البرامج")</span>
-            </a>
-            <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("Course")" asp-controller="Course" asp-action="GetAllCourse">
-                @Html.Icon("book-open", "md")
-                <span>@Html.T("Courses", "المقررات")</span>
-            </a>
+            @if (isStaff)
+            {
+                <div class="app-nav__group" aria-hidden="true">@Html.T("Curriculum", "الخطط الدراسية")</div>
+                <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("Program")" asp-action="GetProgram" asp-controller="Program">
+                    @Html.Icon("graduation-cap", "md")
+                    <span>@Html.T("Programs", "البرامج")</span>
+                </a>
+                <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("Course")" asp-controller="Course" asp-action="GetAllCourse">
+                    @Html.Icon("book-open", "md")
+                    <span>@Html.T("Courses", "المقررات")</span>
+                </a>
 
-            <div class="app-nav__group" aria-hidden="true">@Html.T("Outcomes", "المخرجات")</div>
-            <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("CollegeGoal")" asp-action="GetAllCollage" asp-controller="CollegeGoal">
-                @Html.Icon("landmark", "md")
-                <span>@Html.T("College & dept goals", "أهداف الكلية والقسم")</span>
-            </a>
-            <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("ProgramGoal")" asp-controller="ProgramGoal" asp-action="GetProgramGoals">
-                @Html.Icon("target", "md")
-                <span>@Html.T("Program outcomes (PLOs)", "مخرجات البرامج (PLOs)")</span>
-            </a>
-            <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("CourseGoal")" asp-action="GetCourseGoals" asp-controller="CourseGoal">
-                @Html.Icon("list-checks", "md")
-                <span>@Html.T("Course outcomes (CLOs)", "مخرجات المقررات (CLOs)")</span>
-            </a>
-            <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("OutcomeMap")" asp-action="Index" asp-controller="OutcomeMap">
-                @Html.Icon("git-merge", "md")
-                <span>@Html.T("CLO–PLO mapping", "ربط CLO بـ PLO")</span>
-            </a>
+                <div class="app-nav__group" aria-hidden="true">@Html.T("Outcomes", "المخرجات")</div>
+                <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("CollegeGoal")" asp-action="GetAllCollage" asp-controller="CollegeGoal">
+                    @Html.Icon("landmark", "md")
+                    <span>@Html.T("College & dept goals", "أهداف الكلية والقسم")</span>
+                </a>
+                <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("ProgramGoal")" asp-controller="ProgramGoal" asp-action="GetProgramGoals">
+                    @Html.Icon("target", "md")
+                    <span>@Html.T("Program outcomes (PLOs)", "مخرجات البرامج (PLOs)")</span>
+                </a>
+                <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("CourseGoal")" asp-action="GetCourseGoals" asp-controller="CourseGoal">
+                    @Html.Icon("list-checks", "md")
+                    <span>@Html.T("Course outcomes (CLOs)", "مخرجات المقررات (CLOs)")</span>
+                </a>
+                <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("OutcomeMap")" asp-action="Index" asp-controller="OutcomeMap">
+                    @Html.Icon("git-merge", "md")
+                    <span>@Html.T("CLO–PLO mapping", "ربط CLO بـ PLO")</span>
+                </a>
+            }
+
+            @if (RoleUser == AppRoles.Instructor)
+            {
+                <div class="app-nav__group" aria-hidden="true">@Html.T("Teaching", "التدريس")</div>
+                <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("MySections")" asp-action="Index" asp-controller="MySections">
+                    @Html.Icon("clipboard-list", "md")
+                    <span>@Html.T("My sections", "شعبي")</span>
+                </a>
+            }
+
+            @if (RoleUser == AppRoles.Student)
+            {
+                <a class="app-nav__item" data-rail-tip aria-current="@MyCoursesCurrent("Index", "Details")" asp-action="Index" asp-controller="MyCourses">
+                    @Html.Icon("book-open", "md")
+                    <span>@Html.T("My courses", "مقرراتي")</span>
+                </a>
+                <a class="app-nav__item" data-rail-tip aria-current="@MyCoursesCurrent("Outcomes")" asp-action="Outcomes" asp-controller="MyCourses">
+                    @Html.Icon("list-checks", "md")
+                    <span>@Html.T("Learning outcomes", "مخرجات التعلم")</span>
+                </a>
+                <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("MyProfile")" asp-action="Index" asp-controller="MyProfile">
+                    @Html.Icon("circle-user", "md")
+                    <span>@Html.T("My profile", "ملفي الشخصي")</span>
+                </a>
+                <a class="app-nav__item" data-rail-tip aria-current="@MyCoursesCurrent("History")" asp-action="History" asp-controller="MyCourses">
+                    @Html.Icon("clipboard-list", "md")
+                    <span>@Html.T("Course history", "سجل المقررات")</span>
+                </a>
+            }
 
             @if (isAdmin)
             {
                 <div class="app-nav__group" aria-hidden="true">@Html.T("Administration", "الإدارة")</div>
+                <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("CourseSection")" asp-action="Index" asp-controller="CourseSection">
+                    @Html.Icon("clipboard-list", "md")
+                    <span>@Html.T("Sections & enrollment", "الشعب والتسجيل")</span>
+                </a>
                 <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("UserManagement")" asp-action="Index" asp-controller="UserManagement">
                     @Html.Icon("users", "md")
                     <span>@Html.T("Users & roles", "المستخدمون والأدوار")</span>
@@ -195,66 +246,10 @@
 
     <main class="app-main @pageClass" id="content" tabindex="-1">
 
-@* Shown to administrators only, like AssistantController (which enforces it). *@
-@if (isAdmin)
+@* Not shown to students: same policy as AssistantController (which enforces it). *@
+@if (canUseAssistant)
 {
-    <div class="ai-assistant" id="aiAssistant" data-ask-url="@Url.Action("Ask", "Assistant")">
-        <button type="button"
-                class="ai-assistant__trigger"
-                id="aiAssistantToggle"
-                aria-label="@Html.T("Open AI Assistant", "فتح المساعد الذكي")"
-                aria-expanded="false"
-                aria-controls="aiAssistantPanel">
-            <span class="ai-assistant__trigger-icon" aria-hidden="true">AI</span>
-        </button>
-
-        <section class="ai-assistant__panel"
-                 id="aiAssistantPanel"
-                 aria-label="@Html.T("AI Assistant", "المساعد الذكي")"
-                 hidden>
-            <header class="ai-assistant__header">
-                <div>
-                    <strong>@Html.T("OBE AI Assistant", "المساعد الذكي لنظام OBE")</strong>
-                    <p>@Html.T("Your academic assistant", "مساعدك الأكاديمي")</p>
-                </div>
-
-                <button type="button"
-                        class="ai-assistant__close"
-                        id="aiAssistantClose"
-                        aria-label="@Html.T("Close assistant", "إغلاق المساعد")">
-                    &times;
-                </button>
-            </header>
-
-            <div class="ai-assistant__messages" id="aiAssistantMessages" role="log">
-                <div class="ai-assistant__welcome">
-                    @Html.T(
-                        "Hello! How can I help you with the OBE system?",
-                        "مرحباً! كيف يمكنني مساعدتك في نظام OBE؟")
-                </div>
-            </div>
-
-            <form class="ai-assistant__form" id="aiAssistantForm">
-                <input type="text"
-                       id="aiAssistantInput"
-                       placeholder="@Html.T("Ask your question...", "اكتب سؤالك...")"
-                       aria-label="@Html.T("Your question", "سؤالك")"
-                       maxlength="@OBE.Controllers.AssistantController.MaxMessageLength"
-                       autocomplete="off"
-                       disabled />
-
-                <button type="submit" id="aiAssistantSend" disabled>
-                    @Html.T("Send", "إرسال")
-                </button>
-            </form>
-
-            <div class="ai-assistant__notice">
-                @Html.T(
-                    "Do not enter student names, marks or confidential data. Questions are sent to Google Gemini, and answers may contain mistakes.",
-                    "لا تُدخل أسماء الطلاب أو علاماتهم أو أي بيانات سرية. تُرسل الأسئلة إلى Google Gemini، وقد تحتوي الإجابات على أخطاء.")
-            </div>
-        </section>
-    </div>
+    <partial name="_AiAssistant" />
 }
 
         @if (showPageHeader)

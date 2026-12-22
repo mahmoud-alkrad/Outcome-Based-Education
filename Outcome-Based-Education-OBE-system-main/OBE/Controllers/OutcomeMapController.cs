@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OBE.Models;
 using OBE.Security;
+using OBE.Services;
 using OBE.UI;
 
 namespace OBE.Controllers
@@ -39,8 +40,10 @@ namespace OBE.Controllers
                 .OrderBy(g => g.Code)
                 .Select(g => new MapPlo(g.Id, g.Code, g.TitleEn, g.TitleAr))
                 .ToList();
+            // O20: an instructor sees only the courses assigned to them, and so only those courses' CLOs and mappings.
+            var visibleCourses = CourseAssignmentScope.CoursesFor(_db, User);
             var courseIds = _db.ProgramCourses.AsNoTracking()
-                .Where(l => l.ProgramId == selected)
+                .Where(l => l.ProgramId == selected && visibleCourses.Any(c => c.Id == l.CourseId))
                 .Select(l => l.CourseId)
                 .ToList();
             var clos = _db.CourseGoals.AsNoTracking()

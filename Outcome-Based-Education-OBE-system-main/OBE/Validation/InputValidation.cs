@@ -69,6 +69,53 @@ namespace OBE.Validation
             "This course cannot be deleted because it is linked to one or more programs. Remove those program links first. / " +
             "لا يمكن حذف هذا المقرر لأنه مرتبط ببرنامج أو أكثر. يرجى إزالة روابط البرامج أولاً.";
 
+        // O15: course_instructors (ended assignments included) and course_sections use Restrict.
+        public const string CourseHasSectionsMessage =
+            "This course cannot be deleted because it has sections or instructor assignments on record. / " +
+            "لا يمكن حذف هذا المقرر لأن له شعبًا أو تعيينات مدرّسين مسجلة.";
+
+        // A role change would leave these records pointing to an account that is no longer a student or an instructor.
+        public const string UserHasEnrollmentsMessage =
+            "This user's role cannot be changed because they have active or completed enrollments. Review those enrollments first. / " +
+            "لا يمكن تغيير دور هذا المستخدم لأن له تسجيلات نشطة أو مكتملة. يرجى معالجة هذه التسجيلات أولًا.";
+
+        public const string UserHasAssignmentsMessage =
+            "This user's role cannot be changed because they teach sections or are assigned to courses. Give their sections to another instructor and end their course assignments first. / " +
+            "لا يمكن تغيير دور هذا المستخدم لأنه يدرّس شعبًا أو معيّن على مقررات. يرجى نقل شعبه إلى مدرّس آخر وإنهاء تعييناته على المقررات أولًا.";
+
+        // Account deletion: these records are academic history, so they are never deleted with the account.
+        public const string CannotDeleteOwnAccountMessage =
+            "You cannot delete your own account. / " +
+            "لا يمكنك حذف حسابك.";
+
+        public const string LastActiveAdminMessage =
+            "This account cannot be deleted because it is the last active administrator. / " +
+            "لا يمكن حذف هذا الحساب لأنه آخر مسؤول نظام نشط.";
+
+        public const string LastActiveAdminRoleMessage =
+            "This user's role cannot be changed because they are the last active administrator. / " +
+            "لا يمكن تغيير دور هذا المستخدم لأنه آخر مسؤول نظام نشط.";
+
+        public const string InvalidUserIdMessage =
+            "Invalid user ID. / " +
+            "رقم المستخدم غير صالح.";
+
+        public const string UserNotFoundMessage =
+            "User not found. The account may have been deleted; reload the page. / " +
+            "المستخدم غير موجود. ربما حُذف الحساب؛ يرجى إعادة تحميل الصفحة.";
+
+        public const string UserHasTeachingRecordsMessage =
+            "This account cannot be deleted because it has current or past teaching assignments on record. / " +
+            "لا يمكن حذف هذا الحساب لأن له تعيينات تدريس حالية أو سابقة مسجلة.";
+
+        public const string UserHasEnrollmentRecordsMessage =
+            "This account cannot be deleted because it has student enrollments on record, including withdrawn or completed ones. / " +
+            "لا يمكن حذف هذا الحساب لأن له تسجيلات طالب مسجلة، بما فيها المنسحبة أو المكتملة.";
+
+        public const string UserHasEnrollmentOverridesMessage =
+            "This account cannot be deleted because it approved out-of-program enrollments that are on record. / " +
+            "لا يمكن حذف هذا الحساب لأنه وافق على تسجيلات من خارج البرنامج وهي محفوظة في السجل.";
+
         public const string ProgramHasCourseLinksMessage =
             "This program cannot be deleted because it is linked to courses, or one of its courses is linked to a program. Remove those program-course links first. / " +
             "لا يمكن حذف هذا البرنامج لأنه مرتبط بمقررات، أو لأن أحد مقرراته مرتبط ببرنامج. يرجى إزالة روابط البرامج والمقررات أولاً.";
@@ -97,6 +144,13 @@ namespace OBE.Validation
             {
                 db.SaveChanges();
                 return true;
+            }
+            // EF wraps a transient failure, e.g. this transaction was the deadlock victim of a simultaneous request (1205).
+            // Nothing was saved.
+            catch (InvalidOperationException ex) when (ex.InnerException is DbUpdateException)
+            {
+                logger.LogError(ex, "Database update failed in {Operation}.", operation);
+                return false;
             }
             catch (DbUpdateException ex)
             {

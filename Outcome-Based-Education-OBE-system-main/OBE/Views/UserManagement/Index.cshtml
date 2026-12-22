@@ -6,6 +6,12 @@
     ViewData["PageHeader"] = true;
 }
 
+@section PageActions {
+    <button type="button" class="ui-btn ui-btn--primary" onclick="openCreateUser()">
+        @Html.Icon("plus")<span>@Html.T("Add user", "إضافة مستخدم")</span>
+    </button>
+}
+
 <section class="ui-card ui-datagrid ui-datagrid--auto" aria-label="@Html.T("Users list", "قائمة المستخدمين")">
     <div class="ui-datagrid__toolbar" role="search" aria-label="@Html.T("Find users", "البحث عن المستخدمين")">
         <div class="ui-datagrid__field ui-datagrid__field--search">
@@ -21,6 +27,8 @@
                 <option value="">@Html.T("All roles", "جميع الأدوار")</option>
                 <option value="@AppRoles.Admin">@Html.T("Administrator", "مسؤول النظام")</option>
                 <option value="@AppRoles.Instructor">@Html.T("Instructor", "عضو هيئة تدريس")</option>
+                <option value="@AppRoles.Student">@Html.T("Student", "طالب")</option>
+                <option value="@AppRoles.ProgramCoordinator">@Html.T("Program coordinator", "منسق برنامج")</option>
             </select>
         </div>
         <div class="ui-datagrid__field ui-datagrid__field--sort">
@@ -77,6 +85,8 @@
                 <legend class="ui-label">@Html.T("Role", "الدور")</legend>
                 <label class="ui-check"><input type="radio" name="role" value="@AppRoles.Admin"> @Html.T("Administrator — full management of programs, courses and outcomes", "مسؤول النظام — إدارة كاملة للبرامج والمقررات والمخرجات")</label>
                 <label class="ui-check"><input type="radio" name="role" value="@AppRoles.Instructor"> @Html.T("Instructor — view data and manage course outcomes (CLOs)", "عضو هيئة تدريس — عرض البيانات وإدارة مخرجات المقررات")</label>
+                <label class="ui-check"><input type="radio" name="role" value="@AppRoles.Student"> @Html.T("Student — own courses and enrollment status", "طالب — مقرراته وحالة تسجيله فقط")</label>
+                <label class="ui-check"><input type="radio" name="role" value="@AppRoles.ProgramCoordinator"> @Html.T("Program coordinator — own home page only until program assignment is available", "منسق برنامج — الصفحة الرئيسية الخاصة به فقط إلى أن يتوفر تعيين البرامج")</label>
             </fieldset>
             <p class="ui-hint">@Html.T("If the user is signed in, they are signed out on their next request and must sign in again with the new role.", "إذا كان المستخدم مسجلًا الدخول فسيُسجَّل خروجه عند طلبه التالي وعليه تسجيل الدخول مجددًا بالدور الجديد.")</p>
         </div>
@@ -87,11 +97,84 @@
     </form>
 </dialog>
 
+<dialog class="ui-dialog" id="createUserModal" aria-labelledby="createUserTitle" data-ui-dirty-guard>
+    <form id="createUserForm" novalidate autocomplete="off">
+        <div class="ui-dialog__header">
+            <h2 class="ui-dialog__title" id="createUserTitle">@Html.T("Add user", "إضافة مستخدم")</h2>
+            <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-ui-dialog-close aria-label="@Html.T("Close", "إغلاق")">@Html.Icon("x")</button>
+        </div>
+        <div class="ui-dialog__body">
+            <div class="ui-alert ui-alert--danger" data-form-alert role="alert" hidden>
+                @Html.Icon("circle-x", "md")
+                <div class="ui-alert__body"></div>
+            </div>
+
+            <div class="ui-field">
+                <label class="ui-label" for="newUserRole">@Html.T("Role", "الدور")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                <select class="ui-select" id="newUserRole" required aria-describedby="newUserRole-error">
+                    <option value="">@Html.T("Choose a role", "اختر الدور")</option>
+                    <option value="@AppRoles.Instructor">@Html.T("Instructor", "عضو هيئة تدريس")</option>
+                    <option value="@AppRoles.Student">@Html.T("Student", "طالب")</option>
+                    <option value="@AppRoles.ProgramCoordinator">@Html.T("Program coordinator", "منسق برنامج")</option>
+                </select>
+                <p class="ui-error" id="newUserRole-error" hidden></p>
+            </div>
+
+            <div class="ui-form-grid">
+                <div class="ui-field">
+                    <label class="ui-label" for="newUserNameEn">@Html.T("Name (English)", "الاسم (بالإنجليزية)")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                    <input class="ui-input" type="text" id="newUserNameEn" lang="en" dir="ltr" required maxlength="255" aria-describedby="newUserNameEn-error">
+                    <p class="ui-error" id="newUserNameEn-error" hidden></p>
+                </div>
+                <div class="ui-field">
+                    <label class="ui-label" for="newUserNameAr">@Html.T("Name (Arabic)", "الاسم (بالعربية)")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                    <input class="ui-input" type="text" id="newUserNameAr" lang="ar" dir="rtl" required maxlength="255" aria-describedby="newUserNameAr-error">
+                    <p class="ui-error" id="newUserNameAr-error" hidden></p>
+                </div>
+            </div>
+
+            <div class="ui-field">
+                <label class="ui-label" for="newUserEmail">@Html.T("Email address", "البريد الإلكتروني")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                <input class="ui-input" type="email" id="newUserEmail" dir="ltr" required maxlength="255" autocomplete="off" aria-describedby="newUserEmail-error">
+                <p class="ui-error" id="newUserEmail-error" hidden></p>
+            </div>
+
+            <div class="ui-field">
+                <label class="ui-label" for="newUserPassword">@Html.T("Initial password", "كلمة المرور الأولية")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                <input class="ui-input" type="password" id="newUserPassword" dir="ltr" required minlength="8" autocomplete="new-password" aria-describedby="newUserPassword-hint newUserPassword-error">
+                <label class="ui-check"><input type="checkbox" id="newUserShowPassword"> @Html.T("Show password", "إظهار كلمة المرور")</label>
+                <p class="ui-hint" id="newUserPassword-hint">@Html.T("At least 8 characters. Check it before saving: it cannot be viewed or reset here later.", "8 أحرف على الأقل. تحقق منها قبل الحفظ، فلا يمكن عرضها أو إعادة تعيينها هنا لاحقًا.")</p>
+                <p class="ui-error" id="newUserPassword-error" hidden></p>
+            </div>
+
+            <div class="ui-field">
+                <label class="ui-label" for="newUserProgram">@Html.T("Program", "البرنامج")</label>
+                <select class="ui-select" id="newUserProgram" aria-describedby="newUserProgram-hint newUserProgram-error">
+                    <option value="">@Html.T("No program", "دون برنامج")</option>
+                    @foreach (var p in Model.Programs)
+                    {
+                        <option value="@p.Id">@p.Code — @Html.T(p.NameEn ?? "", p.NameAr ?? "")</option>
+                    }
+                </select>
+                <p class="ui-hint" id="newUserProgram-hint">@Html.T("Required for instructors and students. For a coordinator it is optional and does not assign them to the program.", "مطلوب لعضو هيئة التدريس والطالب. أما للمنسق فهو اختياري ولا يعني تعيينه على البرنامج.")</p>
+                <p class="ui-error" id="newUserProgram-error" hidden></p>
+            </div>
+        </div>
+        <div class="ui-dialog__footer">
+            <button type="button" class="ui-btn ui-btn--secondary" data-ui-dialog-close>@Html.T("Cancel", "إلغاء")</button>
+            <button type="submit" class="ui-btn ui-btn--primary" id="createUserBtn">@Html.T("Create account", "إنشاء الحساب")</button>
+        </div>
+    </form>
+</dialog>
+
 @section Scripts {
 <script>
     const users = @Html.Raw(Json.Serialize(Model.Users.Select(u => new { id = u.Id, nameEn = u.NameEn, nameAr = u.NameAr, email = u.Email, role = u.Role, isActive = u.IsActive, programCode = u.ProgramCode, createdAt = u.CreatedAt })));
     const currentUserId = @Model.CurrentUserId;
-    const ROLE = { Admin: ['Administrator', 'مسؤول النظام', 'accent'], Instructor: ['Instructor', 'عضو هيئة تدريس', 'neutral'] };
+    const ROLE = { Admin: ['Administrator', 'مسؤول النظام', 'accent'], Instructor: ['Instructor', 'عضو هيئة تدريس', 'neutral'],
+        Student: ['Student', 'طالب', 'neutral'], ProgramCoordinator: ['Program coordinator', 'منسق برنامج', 'neutral'] };
+    // Empty or unknown stored role: the account cannot sign in until an administrator sets a role.
+    const UNKNOWN_ROLE = ['Unknown role', 'دور غير معروف', 'warning'];
     let roleUserId = null;
     let table;
 
@@ -115,6 +198,10 @@
         });
         table.setItems(users);
         document.getElementById('roleForm').addEventListener('submit', (e) => { e.preventDefault(); saveRole(); });
+        document.getElementById('createUserForm').addEventListener('submit', (e) => { e.preventDefault(); createUser(); });
+        document.getElementById('newUserShowPassword').addEventListener('change', (e) => {
+            document.getElementById('newUserPassword').type = e.target.checked ? 'text' : 'password';
+        });
     });
 
     function renderRow(user) {
@@ -123,7 +210,7 @@
         if (user.id === currentUserId) nameTd.querySelector('.ui-cell-primary').append(' ', badge(uiText('You', 'أنت'), 'neutral'));
         const emailTd = textCell(user.email);
         emailTd.dir = 'ltr';
-        const r = ROLE[user.role] || ROLE.Instructor;
+        const r = ROLE[user.role] || UNKNOWN_ROLE;
         const roleTd = document.createElement('td');
         roleTd.appendChild(statusLabel(uiText(r[0], r[1]), r[2]));
         if (!user.isActive) roleTd.append(' ', statusLabel(uiText('Inactive', 'غير نشط'), 'warning'));
@@ -131,12 +218,16 @@
         programTd.appendChild(user.programCode ? Object.assign(document.createElement('span'), { className: 'ui-tag', textContent: user.programCode }) : textCell('').firstChild);
         tr.append(nameTd, emailTd, programTd, roleTd, textCell(OBE.ui.formatDate(user.createdAt)));
         if (user.id === currentUserId) {
-            // The server refuses a change to your own role; no action is offered.
+            // The server refuses to change your own role or delete your own account; no action is offered.
             const td = textCell('', 'ui-table__actions');
-            td.firstChild.title = uiText('You cannot change your own role.', 'لا يمكنك تغيير دورك.');
+            td.firstChild.title = uiText('You cannot change your own role or delete your own account.', 'لا يمكنك تغيير دورك أو حذف حسابك.');
             tr.append(td);
         } else {
-            tr.append(rowActions([{ icon: 'shield', text: uiText('Change role', 'تغيير الدور'), label: uiText('Change role for ', 'تغيير دور ') + localName(user.nameEn, user.nameAr), onClick: () => openRole(user.id) }]));
+            const name = localName(user.nameEn, user.nameAr);
+            tr.append(rowActions([
+                { icon: 'shield', text: uiText('Change role', 'تغيير الدور'), label: uiText('Change role for ', 'تغيير دور ') + name, onClick: () => openRole(user.id) },
+                { icon: 'trash-2', danger: true, separated: true, label: uiText('Delete account of ', 'حذف حساب ') + name, tooltip: uiText('Delete account', 'حذف الحساب'), onClick: () => deleteUser(user.id) }
+            ]));
         }
         return tr;
     }
@@ -150,6 +241,60 @@
         document.getElementById('roleUser').textContent = `${localName(user.nameEn, user.nameAr)} · ${user.email ?? ''}`;
         modal.querySelectorAll('input[name="role"]').forEach(i => { i.checked = i.value === user.role; });
         OBE.ui.openDialog(modal, { initialFocus: 'input[name="role"]:checked' });
+    }
+
+    function openCreateUser() {
+        const modal = document.getElementById('createUserModal');
+        document.getElementById('createUserForm').reset();
+        document.getElementById('newUserPassword').type = 'password';
+        OBE.form.clear(modal);
+        OBE.ui.openDialog(modal);
+    }
+
+    // POST /UserManagement/CreateUser. These checks are for convenience; the server validates everything again.
+    async function createUser() {
+        const modal = document.getElementById('createUserModal');
+        OBE.form.clear(modal);
+        const field = id => document.getElementById(id);
+        const role = field('newUserRole'), nameEn = field('newUserNameEn'), nameAr = field('newUserNameAr');
+        const email = field('newUserEmail'), password = field('newUserPassword'), program = field('newUserProgram');
+
+        const required = uiText('This field is required.', 'هذا الحقل مطلوب.');
+        let valid = true;
+        const fail = (f, message) => { OBE.form.invalid(f, message); valid = false; };
+        [role, nameEn, nameAr, email, password].forEach(f => { if (!f.value.trim()) fail(f, required); });
+        if (email.value.trim() && !/^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(email.value)) fail(email, uiText('Enter a valid email address.', 'أدخل بريدًا إلكترونيًا صحيحًا.'));
+        if (password.value.trim() && password.value.length < 8) fail(password, uiText('Password must be at least 8 characters.', 'يجب ألا تقل كلمة المرور عن 8 أحرف.'));
+        if (!program.value && role.value !== '@AppRoles.ProgramCoordinator') fail(program, required);
+        if (!valid) { OBE.form.focusFirstInvalid(modal); return; }
+
+        const formData = new FormData();
+        formData.append('role', role.value);
+        formData.append('nameEn', nameEn.value);
+        formData.append('nameAr', nameAr.value);
+        formData.append('email', email.value);
+        formData.append('password', password.value);
+        if (program.value) formData.append('programId', program.value);
+        await saveRecord({
+            url: '/UserManagement/CreateUser', formData, dialog: modal,
+            button: document.getElementById('createUserBtn'),
+            successTitle: uiText('Account created', 'تم إنشاء الحساب')
+        });
+    }
+
+    // POST /UserManagement/DeleteUser (id). The server refuses an account that has teaching or enrollment records.
+    async function deleteUser(id) {
+        const user = users.find(u => u.id === id);
+        if (!user) return;
+        const who = `${localName(user.nameEn, user.nameAr)} (${user.email ?? ''})`;
+        await deleteRecord({
+            url: '/UserManagement/DeleteUser',
+            id,
+            title: uiText('Delete account?', 'حذف الحساب؟'),
+            message: uiText(`The account of ${who} will be permanently deleted. Accounts with teaching or enrollment records cannot be deleted.`,
+                            `سيُحذف حساب ${who} نهائيًا. لا يمكن حذف الحسابات التي لها سجلات تدريس أو تسجيل.`),
+            successTitle: uiText('Account deleted', 'تم حذف الحساب')
+        });
     }
 
     // POST /User/SetRole (userId, role): the existing AdminOnly endpoint.

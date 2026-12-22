@@ -5,6 +5,8 @@
     ViewData["Description"] = Html.T("How the course outcomes of a program's courses map to the program's outcomes.", "كيفية ارتباط مخرجات مقررات البرنامج بمخرجات البرنامج.");
     ViewData["PageHeader"] = true;
     var ar = Html.IsArabicUi();
+    // O20: for an instructor the controller includes only the courses assigned to them (explained on the page).
+    var isAdmin = (await AuthorizationService.AuthorizeAsync(User, AppPolicies.AdminOnly)).Succeeded;
     string Local(string? en, string? arText) => ar ? (string.IsNullOrWhiteSpace(arText) ? en ?? "" : arText) : (string.IsNullOrWhiteSpace(en) ? arText ?? "" : en);
     // Arabic number agreement, local to this page: 1 and 2 have their own forms; 3–10 take the plural;
     // 11–99 take the singular accusative; 0 and whole hundreds take the singular.
@@ -37,6 +39,14 @@
         @Html.Icon("info", "md")
         <div class="ui-alert__body">@Html.T("This view shows the mappings already recorded. Creating or editing mappings is not available in the system yet.", "تعرض هذه الصفحة الربط المسجل حاليًا. إنشاء الربط أو تعديله غير متاح في النظام بعد.")</div>
     </div>
+
+    @if (!isAdmin)
+    {
+        <div class="ui-alert ui-alert--info">
+            @Html.Icon("info", "md")
+            <div class="ui-alert__body">@Html.T("Only the courses assigned to you are included, so the figures do not cover the whole program.", "تشمل الصفحة المقررات المعيّنة لك فقط، لذلك لا تمثل الأرقام البرنامج كاملًا.")</div>
+        </div>
+    }
 
     @if (requestNotFound)
     {
@@ -99,7 +109,9 @@
                     <p class="ui-empty__text">
                         @if (m.Courses.Count == 0)
                         {
-                            @Html.T("No courses are linked to this program yet.", "لا توجد مقررات مرتبطة بهذا البرنامج بعد.")
+                            @(isAdmin
+                                ? Html.T("No courses are linked to this program yet.", "لا توجد مقررات مرتبطة بهذا البرنامج بعد.")
+                                : Html.T("None of this program's courses are assigned to you.", "لا يوجد مقرر من هذا البرنامج معيّن لك."))
                         }
                         else
                         {

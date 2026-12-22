@@ -295,6 +295,11 @@ namespace OBE.Controllers
             {
                 return Conflict(InputValidation.CourseHasProgramLinksMessage);
             }
+            // O15: course_instructors and course_sections use Restrict.
+            if (_db.CourseInstructors.Any(a => a.CourseId == Id) || _db.CourseSections.Any(s => s.CourseId == Id))
+            {
+                return Conflict(InputValidation.CourseHasSectionsMessage);
+            }
             _db.Courses.Remove(course);
             // OBE-17: a database refusal is logged server-side; the client gets a generic message.
             if (!InputValidation.TrySaveChanges(_db, _logger, nameof(DeleteCourse)))

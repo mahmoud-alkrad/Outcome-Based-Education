@@ -27,5 +27,8 @@ public partial class User
 
     public virtual ICollection<CourseInstructor> CourseInstructors { get; set; } = new List<CourseInstructor>();
 
+    /// <summary>The enrollments of a student account.</summary>
+    public virtual ICollection<CourseEnrollment> CourseEnrollments { get; set; } = new List<CourseEnrollment>();
+
     public virtual Program? Program { get; set; }
 }

@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using OBE.Models;
+using OBE.Services;
 
 namespace OBE.UI
 {
@@ -61,7 +63,9 @@ namespace OBE.UI
         public const string KindPlo = "plo";
         public const string KindCollegeGoal = "goal";
 
-        public static DashboardViewModel Build(AppDbContext db)
+        // The totals are counts over all data for every staff user. Only the recent changes show CLO text, so only they
+        // depend on the user (O20).
+        public static DashboardViewModel Build(AppDbContext db, ClaimsPrincipal user)
         {
             var programs = db.Programs.AsNoTracking()
                 .Select(p => new { p.Id, p.Code, p.NameEn, p.NameAr, p.IsActive })
@@ -126,11 +130,11 @@ namespace OBE.UI
                 PlosWithoutCollegeGoal = plos.Count(g => !ploIdsLinkedToCollegeGoals.Contains(g.Id)),
                 ProgramsWithoutPlos = programSummaries.Count(p => p.Plos == 0),
                 Programs = programSummaries,
-                RecentChanges = RecentChanges(db, 8)
+                RecentChanges = RecentChanges(db, user, 8)
             };
         }
 
-        private static IReadOnlyList<RecentChange> RecentChanges(AppDbContext db, int take)
+        private static IReadOnlyList<RecentChange> RecentChanges(AppDbContext db, ClaimsPrincipal user, int take)
         {
             static RecentChange Make(string kind, string? code, string? en, string? ar, DateTime? created, DateTime? updated) => new()
             {
@@ -151,7 +155,7 @@ namespace OBE.UI
                 .OrderByDescending(x => x.UpdatedAt ?? x.CreatedAt).Take(take)
                 .Select(x => new { x.Code, x.NameEn, x.NameAr, x.CreatedAt, x.UpdatedAt }).ToList()
                 .Select(x => Make(KindCourse, x.Code, x.NameEn, x.NameAr, x.CreatedAt, x.UpdatedAt)));
-            list.AddRange(db.CourseGoals.AsNoTracking().Where(x => x.UpdatedAt != null || x.CreatedAt != null)
+            list.AddRange(CourseAssignmentScope.CourseGoalsFor(db, user).AsNoTracking().Where(x => x.UpdatedAt != null || x.CreatedAt != null)
                 .OrderByDescending(x => x.UpdatedAt ?? x.CreatedAt).Take(take)
                 .Select(x => new { x.Code, x.DescriptionEn, x.DescriptionAr, x.CreatedAt, x.UpdatedAt }).ToList()
                 .Select(x => Make(KindClo, x.Code, x.DescriptionEn, x.DescriptionAr, x.CreatedAt, x.UpdatedAt)));

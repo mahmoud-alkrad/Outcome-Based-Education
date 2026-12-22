@@ -2,7 +2,7 @@
     Layout = "_LoginLayout";
     ViewData["Title"] = Html.T("Sign in", "تسجيل الدخول");
     // NEW-09: after a failed login the email field came back empty. Model binding records the submitted value in
-    // ModelState (AttemptedValue); re-render it from there, as Register does (NEW-08). On a GET ModelState is empty,
+    // ModelState (AttemptedValue); re-render it from there. On a GET ModelState is empty,
     // the value is null and Razor omits the value attribute. The password is deliberately never read or echoed.
     var attemptedEmail = ViewData.ModelState.TryGetValue("email", out var emailEntry) ? emailEntry?.AttemptedValue : null;
 }
@@ -19,14 +19,6 @@
             <input type="hidden" name="returnUrl" value="@returnUrl" />
         }
         @Html.ValidationSummary(false, "", new { role = "alert" })
-        @* NEW-07: shown once after a successful registration (UserController.Register redirects here). *@
-        @if (TempData[OBE.Controllers.UserController.RegisteredTempDataKey] is true)
-        {
-            <div class="ui-alert ui-alert--success" role="status">
-                @Html.Icon("circle-check", "md")
-                <div class="ui-alert__body">@Html.T("Registration successful. Please sign in.", "تم التسجيل بنجاح. يرجى تسجيل الدخول.")</div>
-            </div>
-        }
 
         <div class="ui-field">
             <label class="ui-label" for="email">@Html.T("Email address", "البريد الإلكتروني")</label>
@@ -70,8 +62,7 @@
     </form>
 
     <div class="auth-card__footer">
-        @Html.T("Don't have an account?", "ليس لديك حساب؟")
-        <a href="/User/Register">@Html.T("Register", "إنشاء حساب")</a>
+        @Html.T("Accounts are created by the system administrator.", "ينشئ مسؤول النظام الحسابات.")
     </div>
 </div>
 

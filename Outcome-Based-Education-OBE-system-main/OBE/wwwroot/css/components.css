@@ -1704,3 +1704,10 @@ a.ui-kpi:hover .ui-kpi__label { color: var(--color-accent); }
     .ui-datagrid--auto .ui-datagrid__table tbody tr::after { content: ""; order: 2; flex: 0 0 100%; height: 0; }
     .ui-datagrid--auto .ui-datagrid__table tbody tr:not(:has(> td[data-cell="lead"])) td[data-cell="title"] { min-width: 0; }
 }
+
+/* Student course tables on tablets: the action label wraps, so the button is not cut off at the table edge. */
+@media (min-width: 640px) and (max-width: 1023.98px) {
+    .ui-table--student th, .ui-table--student td { padding-inline: var(--space-2); }
+    .ui-table--student .ui-table__actions { white-space: normal; }
+    .ui-table--student .ui-table__actions .ui-btn { height: auto; min-height: 2rem; padding-block: var(--space-1); white-space: normal; text-align: start; }
+}

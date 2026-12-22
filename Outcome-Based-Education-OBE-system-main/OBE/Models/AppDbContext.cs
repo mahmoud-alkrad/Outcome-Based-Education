@@ -25,6 +25,10 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<CourseInstructor> CourseInstructors { get; set; }
 
+    public virtual DbSet<CourseSection> CourseSections { get; set; }
+
+    public virtual DbSet<CourseEnrollment> CourseEnrollments { get; set; }
+
     public virtual DbSet<Program> Programs { get; set; }
 
     public virtual DbSet<ProgramGoal> ProgramGoals { get; set; }
@@ -164,6 +168,8 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("(getdate())")
                 .HasColumnName("created_at");
+            entity.Property(e => e.EndedAt).HasColumnName("ended_at");
+            entity.Property(e => e.CourseSectionId).HasColumnName("course_section_id");
             entity.Property(e => e.InstructorId).HasColumnName("instructor_id");
             entity.Property(e => e.Semester)
                 .HasMaxLength(50)
@@ -171,12 +177,109 @@ public partial class AppDbContext : DbContext
 
             entity.HasOne(d => d.Course).WithMany(p => p.CourseInstructors)
                 .HasForeignKey(d => d.CourseId)
-                .OnDelete(DeleteBehavior.Cascade)
+                // O15: a course with instructor assignments cannot be deleted.
+                .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("FK__course_in__cours__628FA481");
 
             entity.HasOne(d => d.Instructor).WithMany(p => p.CourseInstructors)
                 .HasForeignKey(d => d.InstructorId)
+                .OnDelete(DeleteBehavior.NoAction)
                 .HasConstraintName("FK__course_in__instr__6383C8BA");
+
+            // Target of course_sections' foreign key: a section's instructor must be assigned to the section's course (C1).
+            entity.HasAlternateKey(e => new { e.Id, e.CourseId }).HasName("AK_course_instructors_id_course_id");
+
+            entity.HasOne(d => d.CourseSection).WithMany(p => p.InstructorPeriods)
+                .HasForeignKey(d => d.CourseSectionId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_course_instructors_course_sections");
+
+            // At most one open period per section. Ended periods are unlimited, so the history is never overwritten.
+            entity.HasIndex(e => e.CourseSectionId, "UX_course_instructors_open_section")
+                .IsUnique()
+                .HasFilter("[ended_at] IS NULL AND [course_section_id] IS NOT NULL");
+        });
+
+        modelBuilder.Entity<CourseSection>(entity =>
+        {
+            entity.ToTable("course_sections", t =>
+            {
+                t.HasCheckConstraint("CK_course_sections_academic_year", "[academic_year] LIKE '[0-9][0-9][0-9][0-9]/[0-9][0-9][0-9][0-9]'");
+                t.HasCheckConstraint("CK_course_sections_semester", "[semester] IN ('First', 'Second', 'Summer')");
+                t.HasCheckConstraint("CK_course_sections_section_number", "LEN([section_number]) > 0");
+            });
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.CourseId).HasColumnName("course_id");
+            entity.Property(e => e.AcademicYear).HasMaxLength(9).HasColumnName("academic_year");
+            entity.Property(e => e.Semester).HasMaxLength(10).HasColumnName("semester");
+            entity.Property(e => e.SectionNumber).HasMaxLength(20).HasColumnName("section_number");
+            entity.Property(e => e.CourseInstructorId).HasColumnName("course_instructor_id");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+
+            entity.HasIndex(e => new { e.CourseId, e.AcademicYear, e.Semester, e.SectionNumber }, "UX_course_sections_course_term_number").IsUnique();
+
+            // Target of course_enrollments' foreign key (Q1, option 1).
+            entity.HasAlternateKey(e => new { e.Id, e.CourseId, e.AcademicYear, e.Semester }).HasName("AK_course_sections_id_course_term");
+
+            entity.HasOne(d => d.Course).WithMany(p => p.CourseSections)
+                .HasForeignKey(d => d.CourseId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_course_sections_courses");
+
+            entity.HasOne(d => d.CourseInstructor).WithMany(p => p.CourseSections)
+                .HasForeignKey(d => new { d.CourseInstructorId, d.CourseId })
+                .HasPrincipalKey(p => new { p.Id, p.CourseId })
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_course_sections_course_instructors");
+        });
+
+        modelBuilder.Entity<CourseEnrollment>(entity =>
+        {
+            entity.ToTable("course_enrollments", t =>
+            {
+                t.HasCheckConstraint("CK_course_enrollments_status", "[status] IN ('Active', 'Withdrawn', 'Completed')");
+                t.HasCheckConstraint("CK_course_enrollments_override",
+                    "([out_of_program] = 0 AND [override_by_user_id] IS NULL AND [override_reason] IS NULL) OR " +
+                    "([out_of_program] = 1 AND [override_by_user_id] IS NOT NULL AND LEN([override_reason]) > 0)");
+            });
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.StudentId).HasColumnName("student_id");
+            entity.Property(e => e.CourseSectionId).HasColumnName("course_section_id");
+            entity.Property(e => e.CourseId).HasColumnName("course_id");
+            entity.Property(e => e.AcademicYear).HasMaxLength(9).HasColumnName("academic_year");
+            entity.Property(e => e.Semester).HasMaxLength(10).HasColumnName("semester");
+            entity.Property(e => e.Status).HasMaxLength(20).HasColumnName("status");
+            entity.Property(e => e.OutOfProgram).HasColumnName("out_of_program");
+            entity.Property(e => e.OverrideByUserId).HasColumnName("override_by_user_id");
+            entity.Property(e => e.OverrideReason).HasMaxLength(500).HasColumnName("override_reason");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+
+            // A10: one record per student and section, whatever its status.
+            entity.HasIndex(e => new { e.StudentId, e.CourseSectionId }, "UX_course_enrollments_student_section").IsUnique();
+            // O3: one section of a course per term, unless the earlier enrollment was withdrawn.
+            entity.HasIndex(e => new { e.StudentId, e.CourseId, e.AcademicYear, e.Semester }, "UX_course_enrollments_student_course_term")
+                .IsUnique()
+                .HasFilter("[status] <> 'Withdrawn'");
+
+            entity.HasOne(d => d.Student).WithMany(p => p.CourseEnrollments)
+                .HasForeignKey(d => d.StudentId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_course_enrollments_students");
+
+            entity.HasOne(d => d.OverrideByUser).WithMany()
+                .HasForeignKey(d => d.OverrideByUserId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_course_enrollments_override_users");
+
+            entity.HasOne(d => d.CourseSection).WithMany(p => p.Enrollments)
+                .HasForeignKey(d => new { d.CourseSectionId, d.CourseId, d.AcademicYear, d.Semester })
+                .HasPrincipalKey(p => new { p.Id, p.CourseId, p.AcademicYear, p.Semester })
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_course_enrollments_course_sections");
         });
 
         modelBuilder.Entity<Program>(entity =>

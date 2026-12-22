@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OBE.Models;
 using OBE.Security;
+using OBE.Services;
 using OBE.UI;
 
 namespace OBE.Controllers
@@ -22,7 +23,29 @@ namespace OBE.Controllers
         [Authorize(Policy = AppPolicies.AdminOrInstructor)]
         public IActionResult Index()
         {
-            return View(DashboardQueries.Build(_db));
+            return View(DashboardQueries.Build(_db, User));
+        }
+
+        // The student's dashboard. The student comes from the cookie; the request carries no student id.
+        [HttpGet]
+        [Authorize(Policy = AppPolicies.StudentOnly)]
+        public IActionResult Student()
+        {
+            var account = StudentQueries.Profile(SectionScope.AccountOf(_db, User));
+            return View(new StudentDashboardViewModel
+            {
+                NameEn = account?.NameEn ?? "",
+                NameAr = account?.NameAr ?? "",
+                Courses = new StudentCourseHistory(StudentQueries.Rows(SectionScope.EnrollmentsOf(_db, User)))
+            });
+        }
+
+        // Start page of a role that has no access to the staff pages yet. It shows no data.
+        [HttpGet]
+        [Authorize(Policy = AppPolicies.ProgramCoordinatorOnly)]
+        public IActionResult Coordinator()
+        {
+            return View();
         }
 
         public IActionResult Privacy()

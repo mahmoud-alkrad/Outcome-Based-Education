@@ -1,0 +1,44 @@
+@model StudentCourseHistory
+@{
+    ViewData["Title"] = Html.T("Course history", "سجل المقررات");
+    ViewData["Description"] = Html.T("Your enrollment records by status.", "سجلات تسجيلك في المقررات حسب الحالة.");
+    ViewData["PageHeader"] = true;
+    var groups = new[]
+    {
+        (Key: "active", Title: Html.T("Active", "النشطة"), Empty: Html.T("No active courses", "لا توجد مقررات نشطة"), Rows: Model.Active),
+        (Key: "completed", Title: Html.T("Completed", "المكتملة"), Empty: Html.T("No completed courses recorded", "لا توجد مقررات مكتملة مسجلة"), Rows: Model.Completed),
+        (Key: "withdrawn", Title: Html.T("Withdrawn", "المنسحب منها"), Empty: Html.T("No withdrawn courses", "لا توجد مقررات منسحب منها"), Rows: Model.Withdrawn)
+    };
+}
+
+@if (Model.All.Count == 0)
+{
+    <section class="ui-card" aria-label="@Html.T("Course history", "سجل المقررات")">
+        <div class="ui-empty">
+            @Html.Icon("clipboard-list", "xl")
+            <p class="ui-empty__title">@Html.T("You have no enrollment records yet", "لا توجد لديك سجلات تسجيل بعد")</p>
+            <p class="ui-empty__text">@Html.T("Records appear here once the administrator enrolls you in a course.", "ستظهر السجلات هنا بعد أن يسجلك مسؤول النظام في مقرر.")</p>
+        </div>
+    </section>
+}
+else
+{
+    <div class="ui-page-stack">
+        @foreach (var g in groups)
+        {
+            <section class="ui-card" id="@g.Key" aria-labelledby="@(g.Key)-title">
+                <div class="ui-card__header">
+                    <h2 class="ui-card__title" id="@(g.Key)-title">@g.Title (@g.Rows.Count)</h2>
+                </div>
+                @if (g.Rows.Count == 0)
+                {
+                    <div class="ui-empty"><p class="ui-empty__title">@g.Empty</p></div>
+                }
+                else
+                {
+                    <partial name="_StudentCourseTable" model="new StudentCourseTable(g.Title, g.Rows)" />
+                }
+            </section>
+        }
+    </div>
+}

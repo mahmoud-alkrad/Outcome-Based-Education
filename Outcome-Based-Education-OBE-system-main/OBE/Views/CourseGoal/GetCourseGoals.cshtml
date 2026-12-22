@@ -6,17 +6,23 @@
     ViewData["Description"] = Html.T("Course learning outcomes for each course.", "مخرجات التعلم لكل مقرر.");
     ViewData["PageHeader"] = true;
     Layout = "~/Views/Shared/_Layout.cshtml";
-    // CLO actions are available to Admin and Instructor (the controller's AdminOrInstructor policy), as before.
+    // O20: the controller sends an administrator everything, and an instructor only the courses assigned to them and
+    // their CLOs. It also enforces this on every change; the view only explains it.
+    var isAdmin = (await AuthorizationService.AuthorizeAsync(User, AppPolicies.AdminOnly)).Succeeded;
     var courseList = (ViewBag.Course as IEnumerable<OBE.Models.Course> ?? Enumerable.Empty<OBE.Models.Course>())
         .OrderBy(c => c.Code).ToList();
+    var noAssignedCourses = !isAdmin && courseList.Count == 0;
     string CourseLabel(OBE.Models.Course c) =>
         c.Code + " — " + (Html.IsArabicUi() ? (string.IsNullOrWhiteSpace(c.NameAr) ? c.NameEn : c.NameAr) : (string.IsNullOrWhiteSpace(c.NameEn) ? c.NameAr : c.NameEn));
 }
 
 @section PageActions {
-    <button type="button" class="ui-btn ui-btn--primary" onclick="openModal('add')">
-        @Html.Icon("plus")<span>@Html.T("Add CLO", "إضافة مخرج")</span>
-    </button>
+    @if (!noAssignedCourses)
+    {
+        <button type="button" class="ui-btn ui-btn--primary" onclick="openModal('add')">
+            @Html.Icon("plus")<span>@Html.T("Add CLO", "إضافة مخرج")</span>
+        </button>
+    }
 }
 
 <section class="ui-card ui-datagrid ui-datagrid--auto" aria-label="@Html.T("CLO list", "قائمة مخرجات المقررات")">
@@ -135,6 +141,7 @@
         descriptionEn = x.DescriptionEn,
         descriptionAr = x.DescriptionAr
     })));
+    const noAssignedCourses = @Json.Serialize(noAssignedCourses);
     let modalMode = 'add';
     let table;
 
@@ -161,7 +168,11 @@
                 ? uiText(`${total} ${enPlural(total, 'CLO', 'CLOs')}`, `${total} مخرج`)
                 : uiText(`${shown} of ${total} ${enPlural(total, 'CLO', 'CLOs')}`, `${shown} من ${total} مخرج`),
             renderRow,
-            empty: () => OBE.ui.emptyState({
+            empty: () => noAssignedCourses ? OBE.ui.emptyState({
+                icon: 'list-checks',
+                title: uiText('No courses are assigned to you', 'لا توجد مقررات معيّنة لك'),
+                text: uiText('You can manage the CLOs of your assigned courses only. Contact the system administrator.', 'يمكنك إدارة مخرجات المقررات المعيّنة لك فقط. تواصل مع مسؤول النظام.')
+            }) : OBE.ui.emptyState({
                 icon: 'list-checks',
                 title: uiText('No CLOs yet', 'لا توجد مخرجات مقررات بعد'),
                 text: uiText('Course learning outcomes will appear here once they are added.', 'ستظهر مخرجات تعلم المقررات هنا بعد إضافتها.'),
@@ -269,12 +280,18 @@
     // 4. Delete
     async function deleteCLO(id) {
         const clo = clos.find(c => c.id === id);
+        const code = clo?.code ?? '';
+        // Text only: the server refuses an instructor's delete of a mapped CLO; an administrator's removes its mappings too.
+        const isAdmin = @Json.Serialize(isAdmin);
         await deleteRecord({
             url: '/CourseGoal/DeleteCourseGoal',
             id,
             title: uiText('Delete CLO?', 'حذف المخرج؟'),
-            message: uiText(`${clo?.code ?? ''} will be permanently deleted.`,
-                            `سيُحذف ${clo?.code ?? ''} نهائيًا. لا يمكن حذف المخرجات المربوطة بمخرجات البرامج.`),
+            message: isAdmin
+                ? uiText(`${code} will be permanently deleted, along with any mappings it has to program outcomes (PLOs).`,
+                         `سيُحذف ${code} نهائيًا، مع أي روابط له بمخرجات البرامج (PLOs).`)
+                : uiText(`${code} will be permanently deleted. A CLO that is mapped to program outcomes (PLOs) cannot be deleted.`,
+                         `سيُحذف ${code} نهائيًا. لا يمكن حذف مخرج مقرر مربوط بمخرجات البرامج (PLOs).`),
             successTitle: uiText('CLO deleted', 'تم حذف المخرج')
         });
     }

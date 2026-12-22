@@ -24,7 +24,6 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "or the environment variable 'ConnectionStrings__MvcTest'.");
 }
 
-// Add services to the container.
 builder.Services.AddControllersWithViews(options =>
 {
     // OBE-01: every endpoint requires an authenticated user unless marked [AllowAnonymous].
@@ -50,7 +49,6 @@ builder.Services.Configure<OBE.Services.CurriculumImport.CurriculumImportOptions
     builder.Configuration.GetSection(OBE.Services.CurriculumImport.CurriculumImportOptions.Section));
 builder.Services.AddScoped<OBE.Services.CurriculumImport.CurriculumImportService>();
 
-// OpenAI Chat Integration
 builder.Services.AddHttpClient<OBE.Services.OpenAIChatService>(client =>
 {
     client.BaseAddress = new Uri("https://api.openai.com/v1/");
@@ -68,6 +66,8 @@ builder.Services.AddHttpClient<OBE.Services.GeminiChatService>(client =>
 })
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
     .RedactLoggedHeaders(new[] { OBE.Services.GeminiChatService.ApiKeyHeader });
+// CLO suggestions for instructors. Reads only the instructor's assigned courses and never writes.
+builder.Services.AddScoped<OBE.Services.OutcomeAssistantService>();
 
 // OBE-01: cookie authentication with claims.
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -114,7 +114,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                     .Select(u => new { u.IsActive, u.Role })
                     .FirstOrDefaultAsync()
                 : null;
-            if (account == null || account.IsActive == false || AppRoles.Normalize(account.Role) != cookieRole)
+            // O13: Normalize returns null for an empty or unknown role, which is rejected explicitly.
+            var currentRole = AppRoles.Normalize(account?.Role);
+            if (account == null || account.IsActive == false || currentRole == null || currentRole != cookieRole)
             {
                 context.RejectPrincipal();
                 await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -126,18 +128,21 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(AppPolicies.AdminOnly, p => p.RequireRole(AppRoles.Admin));
     options.AddPolicy(AppPolicies.AdminOrInstructor, p => p.RequireRole(AppRoles.Admin, AppRoles.Instructor));
+    options.AddPolicy(AppPolicies.InstructorOnly, p => p.RequireRole(AppRoles.Instructor));
+    options.AddPolicy(AppPolicies.StudentOnly, p => p.RequireRole(AppRoles.Student));
+    options.AddPolicy(AppPolicies.ProgramCoordinatorOnly, p => p.RequireRole(AppRoles.ProgramCoordinator));
+    options.AddPolicy(AppPolicies.AssistantUsers, p => p.RequireRole(AppRoles.Admin, AppRoles.ProgramCoordinator, AppRoles.Instructor));
 });
 
 builder.Services.AddSession(options =>
 {
-    options.IdleTimeout = TimeSpan.FromMinutes(30); // مدة بقاء البيانات
+    options.IdleTimeout = TimeSpan.FromMinutes(30);
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
 });
 // NEW-10: POST /User/Login had no throttling, so a password could be guessed with unlimited requests.
 // In-memory fixed window per client IP: 10 login attempts per minute; more are rejected with 429 and Retry-After.
 // Only the Login POST opts in ([EnableRateLimiting] in UserController); no other endpoint is limited.
-// (NEW-13 adds a second policy for the Register POST below.)
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -151,19 +156,6 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
-    // NEW-13: POST /User/Register is anonymous and had no limit: every request runs two lookups and, when valid,
-    // a PBKDF2 hash and an insert, so one client could create accounts (or probe registered emails) without bound.
-    // Same per-IP fixed window as Login, but registration is rare: 10 attempts per 10 minutes.
-    options.AddPolicy(OBE.Controllers.UserController.RegisterRateLimitPolicy, httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 10,
-                Window = TimeSpan.FromMinutes(10),
-                QueueLimit = 0,
-                AutoReplenishment = true
-            }));
     options.OnRejected = async (context, cancellationToken) =>
     {
         if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
@@ -173,7 +165,6 @@ builder.Services.AddRateLimiter(options =>
         }
         context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
         await context.HttpContext.Response.WriteAsync(
-            // NEW-13: shared by the Login and Register policies, so the text names neither; Retry-After has the exact wait.
             "Too many attempts. Please wait a few minutes and try again.", cancellationToken);
     };
 });
@@ -188,7 +179,6 @@ if (app.Configuration.GetValue<bool>("Security:MigrateLegacyPasswordsOnStartup")
     app.Logger.LogInformation("Legacy password migration: {Count} account(s) re-hashed.", migrated);
 }
 
-// Configure the HTTP request pipeline.
 // Phase 6: unexpected exceptions are logged server-side by the exception handler middleware, and the user only gets
 // the generic /Home/Error page (status 500) in every environment. The developer exception page (stack trace, SQL
 // text, request and configuration details) used to be shown in Development, which every launch profile uses.

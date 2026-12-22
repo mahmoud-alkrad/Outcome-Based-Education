@@ -43,7 +43,6 @@ namespace OBE.Controllers
             var collegeGoals = _db.CollegeGoals
                 .Include($"{nameof(CollegeGoal.CollegeGoalProgramGoals)}.{nameof(CollegeGoalProgramGoal.ProgramGoal)}.{nameof(ProgramGoal.Program)}")
                 .ToList();
-            // OBE-26: ViewBag.CollegeGoals was set here but never read; the view uses the model.
             ViewBag.Programs = _db.Programs.ToList();
             // OBE-08: the modal links a College Goal to a Program Goal (college_goal_program_goal.program_goal_id),
             // so it must list Program Goals, not Programs.

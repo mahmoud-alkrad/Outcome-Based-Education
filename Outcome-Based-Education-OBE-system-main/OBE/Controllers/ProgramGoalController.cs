@@ -27,7 +27,7 @@ namespace OBE.Controllers
         public IActionResult GetProgramGoals()
         {
             var programGoals = _db.ProgramGoals
-                          .Include(x => x.Program) // عشان تجيب اسم البرنامج المرتبط
+                          .Include(x => x.Program)
                           .ToList();
             ViewBag.Programs = _db.Programs.ToList();
             return View(programGoals);
