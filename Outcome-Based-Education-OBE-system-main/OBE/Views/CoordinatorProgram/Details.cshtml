@@ -1,0 +1,71 @@
+@model ProgramWorkspace
+@{
+    var program = Model.Program;
+    ViewData["Title"] = Html.LocalName(program.NameEn, program.NameAr);
+    ViewData["Section"] = Html.T("My programs", "برامجي");
+    ViewData["Description"] = Html.T("The program's courses and their outcomes (CLOs), view only. The program's own outcomes (PLOs) have a separate page.", "مقررات البرنامج ومخرجاتها (CLOs) للعرض فقط. لمخرجات البرنامج نفسه (PLOs) صفحة مستقلة.");
+    ViewData["PageHeader"] = true;
+    var courses = Html.T("Program courses", "مقررات البرنامج");
+}
+
+@section PageActions {
+    <a class="ui-btn ui-btn--secondary" asp-controller="Home" asp-action="Coordinator">@Html.T("Back to my programs", "العودة إلى برامجي")</a>
+    <a class="ui-btn ui-btn--primary" asp-controller="CoordinatorPlo" asp-action="Index" asp-route-id="@program.Id">@Html.Icon("target")<span>@Html.T("Program outcomes (PLOs)", "مخرجات البرنامج (PLOs)")</span></a>
+}
+
+<section class="ui-card" aria-label="@Html.T("Program details", "بيانات البرنامج")" style="margin-block-end:var(--space-6)">
+    <div class="ui-card__body">
+        <dl class="ui-dl">
+            <dt>@Html.T("Program name", "اسم البرنامج")</dt>
+            <dd><bdi>@Html.LocalName(program.NameEn, program.NameAr)</bdi></dd>
+            <dt>@Html.T("Program code", "رمز البرنامج")</dt>
+            <dd><span class="ui-code">@program.Code</span></dd>
+            <dt>@Html.T("Status", "الحالة")</dt>
+            <dd><span class="ui-badge ui-badge--@(program.IsActive ? "success" : "neutral")">@(program.IsActive ? Html.T("Active", "نشط") : Html.T("Inactive", "غير نشط"))</span></dd>
+        </dl>
+    </div>
+</section>
+
+<section class="ui-card" aria-label="@courses">
+    @if (Model.Courses.Count == 0)
+    {
+        <div class="ui-empty">
+            @Html.Icon("book-open", "xl")
+            <p class="ui-empty__title">@Html.T("No courses are linked to this program yet", "لا توجد مقررات مرتبطة بهذا البرنامج بعد")</p>
+            <p class="ui-empty__text">@Html.T("Courses appear here once the administrator links them to the program.", "ستظهر المقررات هنا بعد أن يربطها مسؤول النظام بالبرنامج.")</p>
+        </div>
+    }
+    else
+    {
+        <div class="ui-card__header">
+            <h2 class="ui-card__title">@courses (@Model.Courses.Count)</h2>
+        </div>
+        <div class="ui-table-wrap">
+            <table class="ui-table ui-table--stack">
+                <caption class="ui-visually-hidden">@courses</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">@Html.T("Course code", "رمز المقرر")</th>
+                        <th scope="col">@Html.T("Course", "المقرر")</th>
+                        <th scope="col">@Html.T("Number of CLOs", "عدد المخرجات")</th>
+                        <th scope="col" class="ui-table__actions"><span class="ui-visually-hidden">@Html.T("Actions", "الإجراءات")</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model.Courses)
+                    {
+                        <tr>
+                            <td data-label="@Html.T("Course code", "رمز المقرر")"><span class="ui-code">@c.Code</span></td>
+                            <td data-label="@Html.T("Course", "المقرر")"><bdi>@Html.LocalName(c.NameEn, c.NameAr)</bdi></td>
+                            <td data-label="@Html.T("Number of CLOs", "عدد المخرجات")">@c.Outcomes</td>
+                            <td class="ui-table__actions">
+                                <a class="ui-btn ui-btn--sm ui-btn--secondary" asp-action="Course" asp-route-id="@program.Id" asp-route-courseId="@c.CourseId"
+                                   aria-label="@Html.T("View the CLOs of", "عرض مخرجات المقرر") @c.Code">@Html.Icon("list-checks")<span>@Html.T("View CLOs", "عرض المخرجات")</span></a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

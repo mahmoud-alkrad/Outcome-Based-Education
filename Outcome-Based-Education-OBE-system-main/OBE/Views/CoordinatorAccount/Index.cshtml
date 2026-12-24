@@ -1,0 +1,53 @@
+@model CoordinatorAccount
+@{
+    ViewData["Title"] = Html.T("My account", "حسابي");
+    ViewData["Description"] = Html.T("Your account data and assigned programs. Contact the administrator to correct them.", "بيانات حسابك والبرامج المعيّنة لك. تواصل مع مسؤول النظام لتصحيحها.");
+    ViewData["PageHeader"] = true;
+    string OrDash(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+}
+
+<div class="ui-page-stack">
+    <section class="ui-card" aria-label="@Html.T("Account data", "بيانات الحساب")">
+        <div class="ui-card__body">
+            <dl class="ui-dl">
+                <dt>@Html.T("Name (Arabic)", "الاسم (بالعربية)")</dt>
+                <dd style="overflow-wrap:anywhere"><bdi lang="ar">@OrDash(Model.NameAr)</bdi></dd>
+                <dt>@Html.T("Name (English)", "الاسم (بالإنجليزية)")</dt>
+                <dd style="overflow-wrap:anywhere"><bdi lang="en">@OrDash(Model.NameEn)</bdi></dd>
+                <dt>@Html.T("Email", "البريد الإلكتروني")</dt>
+                <dd style="overflow-wrap:anywhere"><bdi>@OrDash(Model.Email)</bdi></dd>
+                <dt>@Html.T("Role", "الدور")</dt>
+                <dd>@Html.T("Program coordinator", "منسق برنامج")</dd>
+            </dl>
+        </div>
+    </section>
+
+    <section class="ui-card" aria-labelledby="assigned-programs-title">
+        <div class="ui-card__header">
+            <h2 class="ui-card__title" id="assigned-programs-title">@Html.T("Assigned programs", "البرامج المعيّنة")</h2>
+        </div>
+        @if (Model.Programs.Count == 0)
+        {
+            <div class="ui-empty">
+                @Html.Icon("graduation-cap", "xl")
+                <p class="ui-empty__title">@Html.T("No programs assigned to you yet", "لم يُعيَّن لك أي برنامج بعد")</p>
+                <p class="ui-empty__text">@Html.T("Contact the system administrator to be assigned to a program.", "تواصل مع مسؤول النظام لتعيينك على برنامج.")</p>
+            </div>
+        }
+        else
+        {
+            <ul class="ui-stack-list">
+                @foreach (var program in Model.Programs)
+                {
+                    <li>
+                        <div class="ui-stack-list__main">
+                            <div class="ui-stack-list__title" style="overflow-wrap:anywhere"><bdi>@OrDash(Html.LocalName(program.NameEn, program.NameAr))</bdi></div>
+                            <div class="ui-code ui-code--wrap"><bdi>@OrDash(program.Code)</bdi></div>
+                        </div>
+                        <span class="ui-badge ui-badge--@(program.IsActive ? "success" : "neutral")">@(program.IsActive ? Html.T("Active", "نشط") : Html.T("Inactive", "غير نشط"))</span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>

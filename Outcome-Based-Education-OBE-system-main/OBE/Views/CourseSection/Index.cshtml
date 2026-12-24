@@ -121,11 +121,11 @@
             </div>
             <div class="ui-field">
                 <label class="ui-label" for="sectionCourse">@Html.T("Course", "المقرر")<span class="ui-label__required" aria-hidden="true">*</span></label>
-                <select class="ui-select" id="sectionCourse" required aria-describedby="sectionCourse-error">
+                <select class="ui-select" id="sectionCourse" required aria-describedby="sectionCourse-error" data-ui-search="@Html.T("Search by course code or name", "ابحث برمز المقرر أو اسمه")" data-ui-search-empty="@Html.T("No matching courses", "لا توجد مقررات مطابقة")">
                     <option value="">@Html.T("Choose a course", "اختر المقرر")</option>
                     @foreach (var c in Model.Courses)
                     {
-                        <option value="@c.Id">@c.Code — @Html.LocalName(c.NameEn, c.NameAr)</option>
+                        <option value="@c.Id" data-search="@c.Code @c.NameEn @c.NameAr">@c.Code — @Html.LocalName(c.NameEn, c.NameAr)</option>
                     }
                 </select>
                 <p class="ui-error" id="sectionCourse-error" hidden></p>

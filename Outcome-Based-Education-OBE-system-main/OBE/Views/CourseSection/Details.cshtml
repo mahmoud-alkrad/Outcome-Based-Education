@@ -81,11 +81,11 @@
             </div>
             <div class="ui-field">
                 <label class="ui-label" for="enrollStudent">@Html.T("Student", "الطالب")<span class="ui-label__required" aria-hidden="true">*</span></label>
-                <select class="ui-select" id="enrollStudent" required aria-describedby="enrollStudent-error">
+                <select class="ui-select" id="enrollStudent" required aria-describedby="enrollStudent-error" data-ui-search="@Html.T("Search by name or email", "ابحث بالاسم أو البريد الإلكتروني")" data-ui-search-empty="@Html.T("No matching students", "لا يوجد طلاب مطابقون")">
                     <option value="">@(Model.AvailableStudents.Count == 0 ? Html.T("No students available", "لا يوجد طلاب متاحون") : Html.T("Choose a student", "اختر الطالب"))</option>
                     @foreach (var st in Model.AvailableStudents)
                     {
-                        <option value="@st.Id" data-in-program="@(st.InProgram ? "1" : "0")">@Html.LocalName(st.NameEn, st.NameAr) — @st.Email@(st.ProgramCode == null ? "" : $" ({st.ProgramCode})")</option>
+                        <option value="@st.Id" data-in-program="@(st.InProgram ? "1" : "0")" data-search="@st.NameEn @st.NameAr @st.Email">@Html.LocalName(st.NameEn, st.NameAr) — @st.Email@(st.ProgramCode == null ? "" : $" ({st.ProgramCode})")</option>
                     }
                 </select>
                 <p class="ui-error" id="enrollStudent-error" hidden></p>

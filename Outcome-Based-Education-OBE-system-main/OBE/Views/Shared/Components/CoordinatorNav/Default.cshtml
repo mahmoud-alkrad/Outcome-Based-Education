@@ -1,0 +1,44 @@
+@using OBE.ViewComponents
+@model IReadOnlyList<CoordinatorNavGroup>
+@* The program groups of the coordinator's sidebar. The heading is read by screen readers, unlike the other group headings,
+   and each link names its program: the same two links repeat in every group. *@
+@{
+    var courses = Html.T("Courses and CLOs", "المقررات ومخرجاتها (CLOs)");
+    var plos = Html.T("Program outcomes (PLOs)", "مخرجات البرنامج (PLOs)");
+}
+@foreach (var group in Model)
+{
+    var program = group.Program;
+    var headingId = $"nav-program-{program.Id}";
+    var name = Html.LocalName(program.NameEn, program.NameAr);
+    var status = program.IsActive ? Html.T("Active", "نشط") : Html.T("Inactive", "غير نشط");
+    // Tooltips of the collapsed sidebar, where the labels are hidden.
+    var tip = program.IsActive ? program.Code : $"{program.Code} ({Html.T("inactive, view only", "غير نشط، للعرض فقط")})";
+    <div class="app-nav__program" role="group" aria-labelledby="@headingId">
+        <div class="app-nav__program-title" id="@headingId" data-rail-tip="@program.Code — @name · @status">
+            <span class="ui-visually-hidden">@Html.T("Program", "برنامج")</span>
+            @if (name.Length > 0)
+            {
+                <span class="app-nav__program-name">@name</span>
+            }
+            <span class="app-nav__program-code" dir="ltr">@program.Code</span>
+            <span class="app-nav__program-status">
+                @if (!program.IsActive)
+                {
+                    @Html.Icon("lock")
+                }
+                <span>@status</span>
+            </span>
+        </div>
+        <a class="app-nav__item" data-rail-tip="@tip · @courses" aria-current="@(group.CurrentPage == CoordinatorNavViewComponent.CoursesPage ? "page" : null)"
+           asp-controller="CoordinatorProgram" asp-action="Details" asp-route-id="@program.Id">
+            @Html.Icon("book-open", "md")
+            <span>@courses<span class="ui-visually-hidden"> · @program.Code</span></span>
+        </a>
+        <a class="app-nav__item" data-rail-tip="@tip · @plos" aria-current="@(group.CurrentPage == CoordinatorNavViewComponent.PlosPage ? "page" : null)"
+           asp-controller="CoordinatorPlo" asp-action="Index" asp-route-id="@program.Id">
+            @Html.Icon("target", "md")
+            <span>@plos<span class="ui-visually-hidden"> · @program.Code</span></span>
+        </a>
+    </div>
+}

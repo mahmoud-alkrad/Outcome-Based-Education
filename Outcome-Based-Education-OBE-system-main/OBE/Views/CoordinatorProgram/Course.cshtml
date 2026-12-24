@@ -1,0 +1,16 @@
+@model ProgramCourseOutcomes
+@{
+    var outcomes = Html.T("Course learning outcomes (CLOs)", "مخرجات تعلم المقرر (CLOs)");
+    ViewData["Title"] = $"{Model.CourseCode} · {Html.T("Course outcomes", "مخرجات المقرر")}";
+    ViewData["Section"] = Html.LocalName(Model.Program.NameEn, Model.Program.NameAr);
+    ViewData["Description"] = Html.LocalName(Model.CourseNameEn, Model.CourseNameAr);
+    ViewData["PageHeader"] = true;
+}
+
+@section PageActions {
+    <a class="ui-btn ui-btn--secondary" asp-action="Details" asp-route-id="@Model.Program.Id">@Html.T("Back to the program", "العودة إلى البرنامج")</a>
+}
+
+<section class="ui-card" aria-label="@outcomes">
+    <partial name="_CourseOutcomes" model="Model.Outcomes" />
+</section>

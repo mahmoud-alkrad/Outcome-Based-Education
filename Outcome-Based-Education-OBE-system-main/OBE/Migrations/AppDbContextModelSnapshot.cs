@@ -450,6 +450,59 @@ namespace OBE.Migrations
                     b.ToTable("programs", (string)null);
                 });
 
+            modelBuilder.Entity("OBE.Models.ProgramCoordinator", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ended_at");
+
+                    b.Property<int?>("EndedByUserId")
+                        .HasColumnType("int")
+                        .HasColumnName("ended_by_user_id");
+
+                    b.Property<int>("ProgramId")
+                        .HasColumnType("int")
+                        .HasColumnName("program_id");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "CreatedByUserId" }, "IX_program_coordinators_created_by_user_id");
+
+                    b.HasIndex(new[] { "EndedByUserId" }, "IX_program_coordinators_ended_by_user_id");
+
+                    b.HasIndex(new[] { "ProgramId" }, "IX_program_coordinators_program_id");
+
+                    b.HasIndex(new[] { "UserId" }, "IX_program_coordinators_user_id");
+
+                    b.HasIndex(new[] { "UserId", "ProgramId" }, "UX_program_coordinators_open")
+                        .IsUnique()
+                        .HasFilter("[ended_at] IS NULL");
+
+                    b.ToTable("program_coordinators", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_program_coordinators_end", "([ended_at] IS NULL AND [ended_by_user_id] IS NULL) OR ([ended_at] IS NOT NULL AND [ended_by_user_id] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("OBE.Models.ProgramCourse", b =>
                 {
                     b.Property<int>("ProgramId")
@@ -524,7 +577,11 @@ namespace OBE.Migrations
                     b.HasKey("Id")
                         .HasName("PK__program___3213E83F20BAA779");
 
-                    b.HasIndex("ProgramId");
+                    b.HasIndex(new[] { "ProgramId" }, "IX_program_goals_program_id");
+
+                    b.HasIndex(new[] { "ProgramId", "Code" }, "UX_program_goals_program_id_code")
+                        .IsUnique()
+                        .HasFilter("[program_id] IS NOT NULL AND [code] IS NOT NULL");
 
                     b.ToTable("program_goals", (string)null);
                 });
@@ -762,6 +819,44 @@ namespace OBE.Migrations
                     b.Navigation("CourseInstructor");
                 });
 
+            modelBuilder.Entity("OBE.Models.ProgramCoordinator", b =>
+                {
+                    b.HasOne("OBE.Models.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_program_coordinators_created_by_users");
+
+                    b.HasOne("OBE.Models.User", "EndedByUser")
+                        .WithMany()
+                        .HasForeignKey("EndedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_program_coordinators_ended_by_users");
+
+                    b.HasOne("OBE.Models.Program", "Program")
+                        .WithMany("ProgramCoordinators")
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_program_coordinators_programs");
+
+                    b.HasOne("OBE.Models.User", "User")
+                        .WithMany("CoordinatorAssignments")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_program_coordinators_users");
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("EndedByUser");
+
+                    b.Navigation("Program");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("OBE.Models.ProgramCourse", b =>
                 {
                     b.HasOne("OBE.Models.Course", "Course")
@@ -859,6 +954,8 @@ namespace OBE.Migrations
                 {
                     b.Navigation("Courses");
 
+                    b.Navigation("ProgramCoordinators");
+
                     b.Navigation("ProgramCourses");
 
                     b.Navigation("ProgramGoals");
@@ -875,6 +972,8 @@ namespace OBE.Migrations
 
             modelBuilder.Entity("OBE.Models.User", b =>
                 {
+                    b.Navigation("CoordinatorAssignments");
+
                     b.Navigation("CourseEnrollments");
 
                     b.Navigation("CourseInstructors");

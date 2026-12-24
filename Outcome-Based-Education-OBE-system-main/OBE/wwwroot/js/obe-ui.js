@@ -12,7 +12,7 @@
             close: 'Close', cancel: 'Cancel', confirm: 'Confirm', ok: 'OK', delete: 'Delete',
             previous: 'Previous page', next: 'Next page', page: 'Page', pagination: 'Pagination',
             showing: (from, to, total) => `Showing ${from}–${to} of ${total}`,
-            none: 'No results', loading: 'Loading…', notifications: 'Notifications',
+            none: 'No results', chooseFromList: 'Choose a result from the list.', loading: 'Loading…', notifications: 'Notifications',
             discardTitle: 'Discard changes?', discardText: 'You have unsaved changes in this form.',
             discard: 'Discard', keepEditing: 'Keep editing', sortBy: 'Sort by',
             required: 'This field is required.', error: 'Error'
@@ -21,7 +21,7 @@
             close: 'إغلاق', cancel: 'إلغاء', confirm: 'تأكيد', ok: 'موافق', delete: 'حذف',
             previous: 'الصفحة السابقة', next: 'الصفحة التالية', page: 'صفحة', pagination: 'التنقل بين الصفحات',
             showing: (from, to, total) => `عرض ${from}–${to} من ${total}`,
-            none: 'لا توجد نتائج', loading: 'جارٍ التحميل…', notifications: 'الإشعارات',
+            none: 'لا توجد نتائج', chooseFromList: 'اختر نتيجة من القائمة.', loading: 'جارٍ التحميل…', notifications: 'الإشعارات',
             discardTitle: 'تجاهل التغييرات؟', discardText: 'لديك تغييرات غير محفوظة في هذا النموذج.',
             discard: 'تجاهل', keepEditing: 'متابعة التعديل', sortBy: 'ترتيب حسب',
             required: 'هذا الحقل مطلوب.', error: 'خطأ'
@@ -703,7 +703,7 @@
             if (!field) return true;
             const value = (field.value || '').trim();
             if (value) return true;
-            form.invalid(field, message || t('required'));
+            form.invalid(field, message || t(field._uiSearch?.hasUnchosenText() ? 'chooseFromList' : 'required'));
             return false;
         },
         focusFirstInvalid(root) {
@@ -720,6 +720,163 @@
             box.scrollIntoView({ block: 'nearest' });
         }
     };
+
+    // ------------------------------------------------------------------ searchable select
+    // <select data-ui-search="placeholder" data-ui-search-empty="No matching …"> with <option data-search="text to match">.
+    // A search box and a list of results are shown in place of the select. The select stays in the form, hidden, and is the
+    // only holder of the value: what is typed is never a value, and typing clears the previous choice at once.
+    // Without this script the page shows the ordinary select.
+
+    // The form of a text used for matching only: lower case, without diacritics, tatweel or direction marks; the forms of
+    // alef and hamza, ى/ي and ة/ه are treated alike, and Arabic digits match 0-9.
+    function searchKey(text) {
+        return String(text || '').normalize('NFKD').toLowerCase()
+            .replace(/[\u0300-\u036F\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+            .replace(/\u0671/g, '\u0627').replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647')
+            .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+            .replace(/\s+/g, ' ').trim();
+    }
+
+    function initSearchSelects(root) {
+        root.querySelectorAll('select[data-ui-search]').forEach(searchSelect);
+    }
+
+    function searchSelect(select) {
+        if (select._uiSearch) return;
+        const items = Array.from(select.options).filter(o => o.value !== '')
+            .map(o => ({ value: o.value, label: o.textContent.trim(), key: searchKey(o.dataset.search || o.textContent) }));
+        let active = -1;   // index of the highlighted result, moved with the arrow keys
+
+        const box = el('div', 'ui-combobox');
+        const group = el('div', 'ui-input-group');
+        const input = el('input', 'ui-input');
+        const list = el('ul', 'ui-combobox__list');
+        const empty = el('p', 'ui-combobox__empty');
+        input.type = 'text';
+        input.id = select.id + '-search';
+        input.autocomplete = 'off';
+        input.spellcheck = false;
+        input.placeholder = select.dataset.uiSearch;
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-expanded', 'false');
+        input.setAttribute('aria-controls', select.id + '-list');
+        if (select.required) input.setAttribute('aria-required', 'true');
+        if (select.hasAttribute('aria-describedby')) input.setAttribute('aria-describedby', select.getAttribute('aria-describedby'));
+        list.id = select.id + '-list';
+        list.setAttribute('role', 'listbox');
+        list.hidden = true;
+        empty.setAttribute('role', 'status');
+        group.append(icon('search'), input);
+        box.append(group, list, empty);
+        select.before(box);
+        select.classList.add('ui-combobox__native');
+
+        const label = document.querySelector(`label[for="${select.id}"]`);
+        if (label) {
+            label.htmlFor = input.id;
+            if (!label.id) label.id = select.id + '-label';
+            list.setAttribute('aria-labelledby', label.id);
+        }
+
+        const isOpen = () => input.getAttribute('aria-expanded') === 'true';
+        const hasChoice = () => select.value !== '';
+
+        function setValue(value) {
+            if (select.value === value) return;
+            select.value = value;
+            select.dispatchEvent(new Event('input', { bubbles: true }));
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        function close() {
+            active = -1;
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+            list.hidden = true;
+            list.replaceChildren();
+            empty.textContent = '';
+        }
+        // After a choice the box holds its label, which is not a search: every result is listed.
+        function open() {
+            const words = hasChoice() ? [] : searchKey(input.value).split(' ');
+            const shown = items.filter(item => words.every(w => item.key.includes(w)));
+            active = -1;
+            input.removeAttribute('aria-activedescendant');
+            list.replaceChildren(...shown.map((item, i) => {
+                const row = el('li', 'ui-combobox__option', item.label);
+                row.id = `${list.id}-${i}`;
+                row.dataset.value = item.value;
+                row.setAttribute('role', 'option');
+                row.setAttribute('aria-selected', String(item.value === select.value));
+                return row;
+            }));
+            list.hidden = shown.length === 0;
+            empty.textContent = shown.length ? '' : (items.length ? select.dataset.uiSearchEmpty || t('none') : select.options[0]?.textContent.trim() || t('none'));
+            input.setAttribute('aria-expanded', 'true');
+            (shown.length ? list : empty).scrollIntoView({ block: 'nearest' });
+        }
+        function choose(row) {
+            input.value = row.textContent;
+            setValue(row.dataset.value);
+            select.removeAttribute('aria-invalid');   // a message such as "choose from the list" no longer applies
+            const error = document.getElementById(select.id + '-error');
+            if (error) error.hidden = true;
+            close();
+            input.focus();
+        }
+        function move(step) {
+            const rows = list.children;
+            if (!rows.length) return;
+            if (rows[active]) rows[active].classList.remove('is-active');
+            active = active < 0 ? (step > 0 ? 0 : rows.length - 1) : (active + step + rows.length) % rows.length;
+            rows[active].classList.add('is-active');
+            input.setAttribute('aria-activedescendant', rows[active].id);
+            rows[active].scrollIntoView({ block: 'nearest' });
+        }
+
+        input.addEventListener('input', () => { setValue(''); open(); });
+        input.addEventListener('click', () => { if (!isOpen()) open(); });
+        input.addEventListener('focus', () => { if (hasChoice()) input.select(); });
+        input.addEventListener('keydown', (e) => {
+            if (e.isComposing) return;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!isOpen()) open();
+                move(e.key === 'ArrowDown' ? 1 : -1);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();   // never submits the form: a second press after a choice would save it unreviewed
+                if (list.children[active]) choose(list.children[active]);
+            } else if (!isOpen()) {
+                return;   // Escape closes the dialog, as in any other field
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                close();
+            } else if (e.key === 'Tab') {
+                close();
+            }
+        });
+        list.addEventListener('mousedown', (e) => e.preventDefault());   // keep the focus in the search box
+        list.addEventListener('click', (e) => {
+            const row = e.target.closest('[role="option"]');
+            if (row) choose(row);
+        });
+        // On click, not on blur: closing the list moves the buttons below it, and a press on one of them would miss.
+        document.addEventListener('click', (e) => { if (isOpen() && !box.contains(e.target) && !label?.contains(e.target)) close(); }, true);
+        // form.reset() empties the search box and the select.
+        select.form?.addEventListener('reset', close);
+
+        // OBE.form marks and focuses the select; show both on the search box.
+        select.focus = () => input.focus();
+        new MutationObserver(() => {
+            if (select.getAttribute('aria-invalid') === 'true') input.setAttribute('aria-invalid', 'true');
+            else input.removeAttribute('aria-invalid');
+        }).observe(select, { attributes: true, attributeFilter: ['aria-invalid'] });
+
+        // A value the page or the browser had already set.
+        if (hasChoice()) input.value = select.selectedOptions[0].textContent.trim();
+        select._uiSearch = { hasUnchosenText: () => !hasChoice() && input.value.trim() !== '' };
+    }
 
     // ------------------------------------------------------------------ data table controller
     // Search, filters, sorting and pagination over an array already in the page (no new endpoints).
@@ -909,7 +1066,7 @@
         icon, toast, notice, flash, confirm: confirmDialog, openDialog, closeDialog, requestClose,
         setBusy, emptyState, stateRow, loading,
         renderPagination, paginate, bindSort, compare, formatDate, createDataTable,
-        messageFor, initMenus, initDialogs, lang, t
+        messageFor, initMenus, initDialogs, initSearchSelects, searchKey, lang, t
     };
     OBE.form = form;
     OBE.shell = shell;
@@ -918,6 +1075,7 @@
         shell.init();
         initMenus(document);
         initDialogs(document);
+        initSearchSelects(document);
         getToastRegion();
         consumeFlash();
     }

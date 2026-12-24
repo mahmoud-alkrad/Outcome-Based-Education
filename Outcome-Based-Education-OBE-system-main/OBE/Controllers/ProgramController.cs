@@ -1,7 +1,10 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using OBE.Models;
 using OBE.Security;
+using OBE.Services;
 using OBE.Validation;
 
 namespace OBE.Controllers
@@ -127,6 +130,7 @@ namespace OBE.Controllers
         }
         [HttpPost]
         [Authorize(Policy = AppPolicies.AdminOnly)]
+        [DeadlockConflict(InputValidation.DeadlockMessage)]
         public IActionResult DeleteProgram(int id)
         {
             // OBE-17: a missing or non-numeric id binds to 0; reject it before querying.
@@ -134,40 +138,52 @@ namespace OBE.Controllers
             {
                 return BadRequest("Invalid ID.");
             }
+            // The checks and the delete run in one serializable transaction: no coordinator, user, course link or PLO can be
+            // added to the program between them.
+            using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+            AssignmentLocks.Program(_db, id);
             var program = _db.Programs.Find(id);
 
             if (program != null)
             {
+                // D15: ended assignments are history and count too.
+                if (_db.ProgramCoordinators.Any(a => a.ProgramId == id))
+                {
+                    return Conflict(InputValidation.ProgramHasCoordinatorRecordsMessage);
+                }
                 // OBE-17: check the foreign keys that do not cascade, so the user is told why the delete is refused.
                 // users.program_id -> programs is NO ACTION.
                 if (_db.Users.Any(u => u.ProgramId == id))
                 {
                     return Conflict(InputValidation.ProgramHasUsersMessage);
                 }
-                // The program's PLOs are removed by cascade, but program_goal_course_goal.program_goal_id is NO ACTION.
-                // A mapping whose CLO belongs to a course outside this program (or to no course) is not reached by the other
-                // cascade path (program -> course -> CLO -> mapping), so it always blocks the delete. A mapping whose CLO is
-                // in this same program is removed by that path in the same DELETE statement, so it does not block the delete.
-                // Verified on SQL Server by test M-3 (PHASE_10_2_SAFER_DELETE_REPORT.md, section 8.1): delete returned 200 and
-                // the program, course, CLO, PLO and mapping were all removed.
+                // program_goal_course_goal.program_goal_id is NO ACTION: a PLO that is mapped to a CLO cannot be deleted. This
+                // check names the mappings to CLOs outside the program; any other PLO is refused below (D17).
                 if (_db.ProgramGoalCourseGoals.Any(m => m.ProgramGoal!.ProgramId == id
                         && (m.CourseGoal == null || m.CourseGoal.Course == null || m.CourseGoal.Course.ProgramId != id)))
                 {
                     return Conflict(InputValidation.ProgramHasCrossProgramMappingsMessage);
                 }
                 // Phase 13.2 (PC-R12): program_courses has Restrict on both keys. A delete is refused when this program has
-                // links, or when one of its own courses (removed by the courses.program_id cascade) has links.
+                // links, or when one of its own courses has links. Courses are never deleted with a program (Phase 16.7).
                 if (_db.ProgramCourses.Any(pc => pc.ProgramId == id || pc.Course.ProgramId == id))
                 {
                     return Conflict(InputValidation.ProgramHasCourseLinksMessage);
                 }
+                // D17: program_goals.program_id still cascades in the database, so only this check keeps the PLOs and their
+                // college goal links.
+                if (_db.ProgramGoals.Any(g => g.ProgramId == id))
+                {
+                    return Conflict(InputValidation.ProgramHasPlosMessage);
+                }
                 _db.Programs.Remove(program);
-                // OBE-17: kept for races (a user or mapping added after the checks above) and any other refusal.
+                // OBE-17: kept for any other refusal, e.g. a course whose program_id still names this program without a link.
                 // Logged server-side; the client gets a generic message.
-                if (!InputValidation.TrySaveChanges(_db, _logger, nameof(DeleteProgram)))
+                if (!InputValidation.TrySaveChanges(_db, _logger, nameof(DeleteProgram), rethrowDeadlock: true))
                 {
                     return Conflict(InputValidation.DeleteFailedMessage);
                 }
+                transaction.Commit();
                 return Ok(new { message = "Deleted" });
             }
 

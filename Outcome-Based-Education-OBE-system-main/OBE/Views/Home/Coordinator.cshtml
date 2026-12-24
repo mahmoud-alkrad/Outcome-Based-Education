@@ -1,14 +1,125 @@
+@model IReadOnlyList<DashboardProgram>
 @{
-    ViewData["Title"] = Html.T("Coordinator home", "الصفحة الرئيسية للمنسق");
+    ViewData["Title"] = Html.T("Dashboard", "لوحة المعلومات");
+    ViewData["Description"] = Html.T("The programs you coordinate and their current state.", "البرامج التي تنسقها وحالتها الحالية.");
     ViewData["PageHeader"] = true;
+    var viewPlos = Html.T("View PLOs", "عرض مخرجات البرنامج");
+    var viewCourses = Html.T("View courses and CLOs", "عرض المقررات ومخرجاتها");
+
+    // Facts from the same counts. An inactive program is view only, so it asks nothing of the coordinator.
+    var active = Model.Where(p => p.Program.IsActive).ToList();
+    var attention = new List<(CoordinatedProgram Program, string Text, string? Controller, string? Action, string? Link)>();
+    foreach (var p in active)
+    {
+        if (p.Plos == 0)
+        {
+            attention.Add((p.Program, Html.T("no PLOs have been added yet.", "لم تُضَف مخرجات للبرنامج بعد."),
+                "CoordinatorPlo", "Index", Html.T("Open PLOs", "فتح مخرجات البرنامج")));
+        }
+        var withoutClos = p.Courses - p.CoursesWithClos;
+        if (p.Courses == 0)
+        {
+            attention.Add((p.Program, Html.T("no courses are linked yet. The administrator links them.", "لا توجد مقررات مرتبطة بعد. يربطها مسؤول النظام."), null, null, null));
+        }
+        else if (withoutClos > 0)
+        {
+            attention.Add((p.Program, Html.T($"courses without CLOs: {withoutClos}. Course instructors or the administrator add them.",
+                $"مقررات بلا مخرجات (CLOs): {withoutClos}. يضيفها مدرّس المقرر أو مسؤول النظام."),
+                "CoordinatorProgram", "Details", Html.T("View courses", "عرض المقررات")));
+        }
+    }
 }
 
-<div class="ui-card" style="max-width:48rem">
-    <div class="ui-card__body">
-        <div class="ui-empty">
-            @Html.Icon("target", "xl")
-            <p class="ui-empty__title">@Html.T("Your coordinator account is active", "حساب المنسق الخاص بك فعّال")</p>
-            <p class="ui-empty__text">@Html.T("Program assignment is not available in the system yet. Your programs will appear here when it is.", "تعيين البرامج غير متاح في النظام بعد، وستظهر برامجك هنا عند توفره.")</p>
+@if (Model.Count == 0)
+{
+    <section class="ui-card" style="max-width:48rem" aria-label="@Html.T("My programs", "برامجي")">
+        <div class="ui-card__body">
+            <div class="ui-empty">
+                @Html.Icon("graduation-cap", "xl")
+                <p class="ui-empty__title">@Html.T("No programs assigned to you yet", "لم يُعيَّن لك أي برنامج بعد")</p>
+                <p class="ui-empty__text">@Html.T("Contact the system administrator to be assigned to a program.", "تواصل مع مسؤول النظام لتعيينك على برنامج.")</p>
+            </div>
         </div>
+    </section>
+}
+else
+{
+    <div class="ui-page-stack">
+        <section aria-labelledby="programs-title">
+            <h2 class="ui-section-title" id="programs-title">@Html.T("My programs", "برامجي")</h2>
+            <div class="ui-program-grid">
+                @foreach (var p in Model)
+                {
+                    var program = p.Program;
+                    // The label only: the server refuses changes to an inactive program itself.
+                    var plosLabel = program.IsActive ? Html.T("Manage PLOs", "إدارة مخرجات البرنامج") : viewPlos;
+                    <article class="ui-card ui-program-card" aria-labelledby="program-@(program.Id)">
+                        <div class="ui-card__header">
+                            <div class="ui-program-card__heading">
+                                <h3 class="ui-card__title" id="program-@(program.Id)"><bdi>@Html.LocalName(program.NameEn, program.NameAr)</bdi></h3>
+                                <div class="ui-code ui-code--wrap"><bdi>@program.Code</bdi></div>
+                            </div>
+                            <span class="ui-badge ui-badge--@(program.IsActive ? "success" : "neutral")">@(program.IsActive ? Html.T("Active", "نشط") : Html.T("Inactive", "غير نشط"))</span>
+                        </div>
+                        @if (!program.IsActive)
+                        {
+                            <p class="ui-program-card__note">@Html.Icon("lock")<span>@Html.T("This program is inactive. View only.", "هذا البرنامج غير نشط. للعرض فقط.")</span></p>
+                        }
+                        <dl class="ui-program-card__stats">
+                            <div>
+                                <dt>@Html.T("PLOs", "مخرجات البرنامج")</dt>
+                                <dd>@p.Plos</dd>
+                            </div>
+                            <div>
+                                <dt>@Html.T("Courses", "المقررات")</dt>
+                                <dd>@p.Courses</dd>
+                            </div>
+                            <div>
+                                <dt>@Html.T("Courses with CLOs", "مقررات لها مخرجات")</dt>
+                                <dd>@Html.T($"{p.CoursesWithClos} of {p.Courses}", $"{p.CoursesWithClos} من {p.Courses}")</dd>
+                            </div>
+                        </dl>
+                        <div class="ui-card__footer ui-card__footer--start">
+                            <a class="ui-btn ui-btn--@(program.IsActive ? "primary" : "secondary")" asp-controller="CoordinatorPlo" asp-action="Index" asp-route-id="@program.Id"
+                               aria-label="@plosLabel · @program.Code">@Html.Icon("target")<span>@plosLabel</span></a>
+                            <a class="ui-btn ui-btn--secondary" asp-controller="CoordinatorProgram" asp-action="Details" asp-route-id="@program.Id"
+                               aria-label="@viewCourses · @program.Code">@Html.Icon("book-open")<span>@viewCourses</span></a>
+                        </div>
+                    </article>
+                }
+            </div>
+        </section>
+
+        @if (active.Count > 0)
+        {
+            <section class="ui-card" aria-labelledby="attention-title">
+                <div class="ui-card__header">
+                    <h2 class="ui-card__title" id="attention-title">@Html.T("Needs attention", "ما يحتاج إلى انتباه")</h2>
+                </div>
+                @if (attention.Count == 0)
+                {
+                    <div class="ui-card__body">
+                        <p>@Html.T("No gaps were found in the associated outcomes or courses.", "لم يُعثر على نقص في المخرجات أو المقررات المرتبطة.")</p>
+                    </div>
+                }
+                else
+                {
+                    <ul class="ui-stack-list ui-program-attention">
+                        @foreach (var item in attention)
+                        {
+                            <li>
+                                @Html.Icon("info")
+                                <div class="ui-stack-list__main"><bdi>@item.Program.Code</bdi>: @item.Text</div>
+                                @if (item.Link != null)
+                                {
+                                    <a class="ui-btn ui-btn--sm ui-btn--secondary" asp-controller="@item.Controller" asp-action="@item.Action" asp-route-id="@item.Program.Id"
+                                       aria-label="@item.Link · @item.Program.Code">@item.Link</a>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
     </div>
-</div>
+}

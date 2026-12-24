@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using OBE.Models;
 using OBE.Security;
+using OBE.Services;
 using OBE.Validation;
 
 namespace OBE.Controllers
@@ -106,6 +107,7 @@ namespace OBE.Controllers
         // OBE-05: only administrators can change a user's role (e.g. promote to Admin).
         [HttpPost]
         [Authorize(Policy = AppPolicies.AdminOnly)]
+        [DeadlockConflict(InputValidation.DeadlockMessage)]
         public IActionResult SetRole(int userId, string role)
         {
             var canonical = AppRoles.All.FirstOrDefault(r => string.Equals(r, role, StringComparison.OrdinalIgnoreCase));
@@ -120,6 +122,7 @@ namespace OBE.Controllers
             }
             // The links checked below and the save run in one serializable transaction (as in CourseSectionController).
             using var transaction = _db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            AssignmentLocks.Users(_db, userId, CourseAssignmentScope.UserId(User));
             var user = _db.Users.Find(userId);
             if (user == null)
             {
@@ -140,12 +143,17 @@ namespace OBE.Controllers
             {
                 return Conflict(InputValidation.UserHasAssignmentsMessage);
             }
+            // D14: never ended automatically. No database constraint covers this rule, so the locks above matter.
+            if (canonical != AppRoles.ProgramCoordinator && ProgramCoordinatorScope.HasActiveAssignment(_db, userId))
+            {
+                return Conflict(InputValidation.UserHasActiveCoordinatorAssignmentsMessage);
+            }
             user.Role = canonical;
             // OBE-24: UTC, like the other entities (was DateTime.Now). The role logic above is unchanged.
             user.UpdatedAt = EntityTimestamps.Now();
             // Phase 6: a database failure (e.g. the user was deleted meanwhile) used to be an unhandled 500.
             // The exception is logged server-side; the client gets the generic message and nothing is saved.
-            if (!InputValidation.TrySaveChanges(_db, _logger, nameof(SetRole)))
+            if (!InputValidation.TrySaveChanges(_db, _logger, nameof(SetRole), rethrowDeadlock: true))
             {
                 return Conflict(InputValidation.SaveFailedMessage);
             }

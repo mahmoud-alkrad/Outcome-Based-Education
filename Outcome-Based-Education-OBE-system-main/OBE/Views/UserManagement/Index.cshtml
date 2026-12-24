@@ -86,7 +86,7 @@
                 <label class="ui-check"><input type="radio" name="role" value="@AppRoles.Admin"> @Html.T("Administrator — full management of programs, courses and outcomes", "مسؤول النظام — إدارة كاملة للبرامج والمقررات والمخرجات")</label>
                 <label class="ui-check"><input type="radio" name="role" value="@AppRoles.Instructor"> @Html.T("Instructor — view data and manage course outcomes (CLOs)", "عضو هيئة تدريس — عرض البيانات وإدارة مخرجات المقررات")</label>
                 <label class="ui-check"><input type="radio" name="role" value="@AppRoles.Student"> @Html.T("Student — own courses and enrollment status", "طالب — مقرراته وحالة تسجيله فقط")</label>
-                <label class="ui-check"><input type="radio" name="role" value="@AppRoles.ProgramCoordinator"> @Html.T("Program coordinator — own home page only until program assignment is available", "منسق برنامج — الصفحة الرئيسية الخاصة به فقط إلى أن يتوفر تعيين البرامج")</label>
+                <label class="ui-check"><input type="radio" name="role" value="@AppRoles.ProgramCoordinator"> @Html.T("Program coordinator — sees the programs assigned to them", "منسق برنامج — عرض البرامج المعيّنة له")</label>
             </fieldset>
             <p class="ui-hint">@Html.T("If the user is signed in, they are signed out on their next request and must sign in again with the new role.", "إذا كان المستخدم مسجلًا الدخول فسيُسجَّل خروجه عند طلبه التالي وعليه تسجيل الدخول مجددًا بالدور الجديد.")</p>
         </div>
@@ -282,7 +282,7 @@
         });
     }
 
-    // POST /UserManagement/DeleteUser (id). The server refuses an account that has teaching or enrollment records.
+    // POST /UserManagement/DeleteUser (id). The server refuses an account that has teaching, enrollment or coordinator records.
     async function deleteUser(id) {
         const user = users.find(u => u.id === id);
         if (!user) return;
@@ -291,8 +291,8 @@
             url: '/UserManagement/DeleteUser',
             id,
             title: uiText('Delete account?', 'حذف الحساب؟'),
-            message: uiText(`The account of ${who} will be permanently deleted. Accounts with teaching or enrollment records cannot be deleted.`,
-                            `سيُحذف حساب ${who} نهائيًا. لا يمكن حذف الحسابات التي لها سجلات تدريس أو تسجيل.`),
+            message: uiText(`The account of ${who} will be permanently deleted. Accounts with teaching, enrollment or program coordinator records cannot be deleted.`,
+                            `سيُحذف حساب ${who} نهائيًا. لا يمكن حذف الحسابات التي لها سجلات تدريس أو تسجيل أو تنسيق برامج.`),
             successTitle: uiText('Account deleted', 'تم حذف الحساب')
         });
     }

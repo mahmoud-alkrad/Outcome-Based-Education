@@ -35,6 +35,21 @@ namespace OBE.Validation
             "This program goal (PLO) cannot be deleted because it is still mapped to one or more course goals (CLOs). Remove those mappings first. / " +
             "لا يمكن حذف هدف البرنامج هذا (PLO) لأنه ما زال مرتبطاً بهدف مقرر (CLO) واحد أو أكثر. يرجى إزالة هذه الارتباطات أولاً.";
 
+        // D-2: college_goal_program_goal.program_goal_id cascades, so without this check the links would go with the PLO.
+        public const string ProgramGoalHasCollegeGoalsMessage =
+            "This program goal (PLO) cannot be deleted because it is linked to one or more college goals. Nothing was deleted. / " +
+            "لا يمكن حذف هدف البرنامج هذا (PLO) لأنه مرتبط بهدف كلية واحد أو أكثر. لم يُحذف أي شيء.";
+
+        // D-2: PLO codes are unique within a program; another program may use the same code.
+        public const string DuplicateProgramGoalCodeMessage =
+            "A program goal (PLO) with this code already exists in this program. Use a different code. / " +
+            "يوجد هدف برنامج (PLO) بهذا الرمز في هذا البرنامج مسبقًا. استخدم رمزًا مختلفًا.";
+
+        // D-2: a coordinator may only view the PLOs of an inactive program (D3). Administrators are not limited.
+        public const string InactiveProgramPlosMessage =
+            "This program is inactive, so its program goals (PLOs) cannot be changed. Nothing was saved. / " +
+            "هذا البرنامج غير نشط، فلا يمكن تغيير أهدافه (PLOs). لم يُحفظ أي شيء.";
+
         // OBE-19: decimal(18, 2) column (courses.mark): at most 16 integer digits and 2 decimal places.
         private const decimal MarkColumnLimit = 10_000_000_000_000_000m;
         private const int MarkMaxDecimals = 2;
@@ -116,6 +131,33 @@ namespace OBE.Validation
             "This account cannot be deleted because it approved out-of-program enrollments that are on record. / " +
             "لا يمكن حذف هذا الحساب لأنه وافق على تسجيلات من خارج البرنامج وهي محفوظة في السجل.";
 
+        // Program coordinator assignments (D10, D14, D15). Ended ones are history and count for deletion, not for a role change.
+        public const string UserHasActiveCoordinatorAssignmentsMessage =
+            "This user's role cannot be changed because they coordinate one or more programs. End their active program assignments first. / " +
+            "لا يمكن تغيير دور هذا المستخدم لأنه منسق لبرنامج أو أكثر. يرجى إلغاء تعييناته النشطة على البرامج أولًا.";
+
+        public const string UserHasCoordinatorRecordsMessage =
+            "This account cannot be deleted because it has current or past program coordinator assignments on record. / " +
+            "لا يمكن حذف هذا الحساب لأن له تعيينات حالية أو سابقة كمنسق برنامج محفوظة في السجل.";
+
+        public const string UserMadeCoordinatorRecordsMessage =
+            "This account cannot be deleted because it assigned program coordinators or ended their assignments, and those records are kept. / " +
+            "لا يمكن حذف هذا الحساب لأنه عيّن منسقي برامج أو ألغى تعييناتهم، وهذه السجلات محفوظة.";
+
+        public const string ProgramHasCoordinatorRecordsMessage =
+            "This program cannot be deleted because it has current or past coordinator assignments on record. You can make it inactive instead. / " +
+            "لا يمكن حذف هذا البرنامج لأن له تعيينات منسقين حالية أو سابقة محفوظة في السجل. يمكنك جعله غير نشط بدلًا من ذلك.";
+
+        // D17: program_goals.program_id cascades, so without this check the PLOs and their college goal links would go too.
+        public const string ProgramHasPlosMessage =
+            "This program cannot be deleted because it has program learning outcomes (PLOs). Review them, or make the program inactive instead of deleting it. / " +
+            "لا يمكن حذف هذا البرنامج لأنه يحتوي على مخرجات تعلم (PLOs). راجعها، أو اجعل البرنامج غير نشط بدلًا من حذفه.";
+
+        // DeadlockConflictAttribute: SQL Server undid the whole transaction.
+        public const string DeadlockMessage =
+            "Nothing was saved because of a simultaneous request. Reload the page and try again. / " +
+            "لم يُحفظ أي تغيير بسبب طلب متزامن. أعد تحميل الصفحة وحاول مجددًا.";
+
         public const string ProgramHasCourseLinksMessage =
             "This program cannot be deleted because it is linked to courses, or one of its courses is linked to a program. Remove those program-course links first. / " +
             "لا يمكن حذف هذا البرنامج لأنه مرتبط بمقررات، أو لأن أحد مقرراته مرتبط ببرنامج. يرجى إزالة روابط البرامج والمقررات أولاً.";
@@ -138,12 +180,17 @@ namespace OBE.Validation
 
         // Saves and maps an expected database failure (constraint/FK violation, truncation, concurrency)
         // to false. Details are logged server-side only and never returned to the client.
-        public static bool TrySaveChanges(DbContext db, ILogger logger, string operation)
+        // rethrowDeadlock: for actions with [DeadlockConflict], which answer a deadlock themselves.
+        public static bool TrySaveChanges(DbContext db, ILogger logger, string operation, bool rethrowDeadlock = false)
         {
             try
             {
                 db.SaveChanges();
                 return true;
+            }
+            catch (Exception ex) when (rethrowDeadlock && DeadlockConflictAttribute.IsDeadlock(ex))
+            {
+                throw;
             }
             // EF wraps a transient failure, e.g. this transaction was the deadlock victim of a simultaneous request (1205).
             // Nothing was saved.

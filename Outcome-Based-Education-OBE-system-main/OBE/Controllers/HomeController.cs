@@ -40,12 +40,12 @@ namespace OBE.Controllers
             });
         }
 
-        // Start page of a role that has no access to the staff pages yet. It shows no data.
+        // The coordinator's dashboard: the programs assigned to them, with current counts. The request carries no user or program id.
         [HttpGet]
         [Authorize(Policy = AppPolicies.ProgramCoordinatorOnly)]
         public IActionResult Coordinator()
         {
-            return View();
+            return View(CoordinatorQueries.Dashboard(ProgramCoordinatorScope.ProgramsFor(_db, User)).ToList());
         }
 
         public IActionResult Privacy()

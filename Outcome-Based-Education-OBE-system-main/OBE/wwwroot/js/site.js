@@ -116,6 +116,10 @@ async function getRequestErrorMessage(response) {
     let message;
     if (response.status === 403) {
         message = 'You do not have permission to perform this action.\nليس لديك صلاحية لتنفيذ هذا الإجراء.';
+    } else if (response.status === 500) {
+        // The change may have been saved (e.g. the connection was lost during the commit), so neither outcome is claimed.
+        message = uiText('The request outcome could not be confirmed. Reload the page and verify its status before trying again.',
+                         'تعذر تأكيد نتيجة الطلب. أعد تحميل الصفحة وتحقق من الحالة قبل المحاولة مجدداً.');
     } else if (response.status >= 500) {
         message = `The server could not complete the request (HTTP ${response.status}). Please try again.`;
     } else {

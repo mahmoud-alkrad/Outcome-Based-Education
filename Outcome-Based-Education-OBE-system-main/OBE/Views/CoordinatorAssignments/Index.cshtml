@@ -1,0 +1,221 @@
+@model CoordinatorAssignmentsViewModel
+@{
+    ViewData["Title"] = Html.T("Program coordinators", "منسقو البرامج");
+    ViewData["Section"] = Html.T("Administration", "الإدارة");
+    ViewData["Description"] = Html.T("Who coordinates which program. A program can have several coordinators.", "من ينسق كل برنامج. يمكن أن يكون للبرنامج أكثر من منسق.");
+    ViewData["PageHeader"] = true;
+    var activePrograms = Model.Programs.Where(p => p.IsActive).ToList();
+    var ended = Model.Assignments.Where(a => a.EndedAt != null).ToList();
+}
+
+@section PageActions {
+    <button type="button" class="ui-btn ui-btn--primary" onclick="openAssign()">
+        @Html.Icon("plus")<span>@Html.T("Assign coordinator", "تعيين منسق")</span>
+    </button>
+}
+
+@if (Model.Programs.Count == 0)
+{
+    <section class="ui-card">
+        <div class="ui-card__body">
+            <div class="ui-empty">
+                @Html.Icon("graduation-cap", "xl")
+                <p class="ui-empty__title">@Html.T("No programs yet", "لا توجد برامج بعد")</p>
+            </div>
+        </div>
+    </section>
+}
+
+@foreach (var p in Model.Programs)
+{
+    var current = Model.Assignments.Where(a => a.ProgramId == p.Id && a.EndedAt == null).OrderBy(a => a.Id).ToList();
+    <section class="ui-card" aria-labelledby="program-@p.Id" style="margin-block-end:var(--space-4)">
+        <div class="ui-card__header">
+            <div>
+                <h2 class="ui-card__title" id="program-@p.Id"><bdi>@p.Code</bdi> — <bdi>@Html.LocalName(p.NameEn, p.NameAr)</bdi></h2>
+                @if (!p.IsActive)
+                {
+                    <p class="ui-card__subtitle">@Html.T("No new coordinators can be assigned. Current ones can only view the program.", "لا يمكن تعيين منسقين جدد. المنسقون الحاليون يستطيعون عرض البرنامج فقط.")</p>
+                }
+            </div>
+            <span class="ui-badge ui-badge--@(p.IsActive ? "success" : "neutral")">@(p.IsActive ? Html.T("Active", "نشط") : Html.T("Inactive", "غير نشط"))</span>
+        </div>
+        @if (current.Count == 0)
+        {
+            <div class="ui-card__body"><p class="ui-hint">@Html.T("No coordinator assigned.", "لا يوجد منسق معيّن.")</p></div>
+        }
+        else
+        {
+            <ul class="ui-stack-list">
+                @foreach (var a in current)
+                {
+                    <li>
+                        @Html.Icon("circle-user")
+                        <div class="ui-stack-list__main">
+                            <div class="ui-stack-list__title">
+                                <bdi>@Html.LocalName(a.NameEn, a.NameAr)</bdi>
+                                @if (!a.AccountIsActive)
+                                {
+                                    <span class="ui-badge ui-badge--warning">@Html.T("Account inactive", "حساب غير نشط")</span>
+                                }
+                            </div>
+                            <div class="ui-stack-list__text"><bdi>@a.Email</bdi> · @Html.T("since", "منذ") <bdi>@a.CreatedAt.ToString("yyyy-MM-dd")</bdi></div>
+                        </div>
+                        <button type="button" class="ui-btn ui-btn--sm ui-btn--secondary" data-end="@a.Id"
+                                data-name="@Html.LocalName(a.NameEn, a.NameAr)" data-program="@p.Code"
+                                aria-label="@Html.T("End the assignment of", "إلغاء تعيين") @Html.LocalName(a.NameEn, a.NameAr) — @p.Code">@Html.T("End assignment", "إلغاء التعيين")</button>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@if (ended.Count > 0)
+{
+    <section class="ui-card" aria-labelledby="history-title" style="margin-block-start:var(--space-6)">
+        <div class="ui-card__header">
+            <h2 class="ui-card__title" id="history-title">@Html.T("Past assignments", "التعيينات السابقة")</h2>
+        </div>
+        <div class="ui-table-wrap">
+            <table class="ui-table" id="historyTable">
+                <caption class="ui-visually-hidden">@Html.T("Past assignments", "التعيينات السابقة")</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">@Html.T("Coordinator", "المنسق")</th>
+                        <th scope="col">@Html.T("Program", "البرنامج")</th>
+                        <th scope="col">@Html.T("From", "من")</th>
+                        <th scope="col">@Html.T("To", "إلى")</th>
+                        <th scope="col">@Html.T("Assigned by", "عيّنه")</th>
+                        <th scope="col">@Html.T("Ended by", "ألغاه")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in ended)
+                    {
+                        <tr>
+                            <td><bdi>@Html.LocalName(a.NameEn, a.NameAr)</bdi><span class="ui-cell-secondary" dir="ltr">@a.Email</span></td>
+                            <td><bdi>@a.ProgramCode</bdi></td>
+                            <td><bdi>@a.CreatedAt.ToString("yyyy-MM-dd")</bdi></td>
+                            <td><bdi>@a.EndedAt!.Value.ToString("yyyy-MM-dd")</bdi></td>
+                            <td><bdi>@Html.LocalName(a.CreatedByEn, a.CreatedByAr)</bdi></td>
+                            <td><bdi>@Html.LocalName(a.EndedByEn, a.EndedByAr)</bdi></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+<dialog class="ui-dialog" id="assignModal" aria-labelledby="assignTitle">
+    <form id="assignForm" novalidate>
+        <div class="ui-dialog__header">
+            <h2 class="ui-dialog__title" id="assignTitle">@Html.T("Assign coordinator", "تعيين منسق")</h2>
+            <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-ui-dialog-close aria-label="@Html.T("Close", "إغلاق")">@Html.Icon("x")</button>
+        </div>
+        <div class="ui-dialog__body">
+            <div class="ui-alert ui-alert--danger" data-form-alert role="alert" hidden>
+                @Html.Icon("circle-x", "md")
+                <div class="ui-alert__body"></div>
+            </div>
+            <div class="ui-field">
+                <label class="ui-label" for="assignProgram">@Html.T("Program", "البرنامج")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                <select class="ui-select" id="assignProgram" required aria-describedby="assignProgram-error">
+                    <option value="">@(activePrograms.Count == 0 ? Html.T("No active programs", "لا توجد برامج نشطة") : Html.T("Choose a program", "اختر البرنامج"))</option>
+                    @foreach (var p in activePrograms)
+                    {
+                        <option value="@p.Id">@p.Code — @Html.LocalName(p.NameEn, p.NameAr)</option>
+                    }
+                </select>
+                <p class="ui-error" id="assignProgram-error" hidden></p>
+            </div>
+            <div class="ui-field">
+                <label class="ui-label" for="assignUser">@Html.T("Coordinator", "المنسق")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                <select class="ui-select" id="assignUser" required aria-describedby="assignUser-error" data-ui-search="@Html.T("Search by name or email", "ابحث بالاسم أو البريد الإلكتروني")" data-ui-search-empty="@Html.T("No matching coordinators", "لا يوجد منسقون مطابقون")">
+                    <option value="">@(Model.Coordinators.Count == 0 ? Html.T("No coordinator accounts", "لا توجد حسابات منسقين") : Html.T("Choose a coordinator", "اختر المنسق"))</option>
+                    @foreach (var c in Model.Coordinators)
+                    {
+                        <option value="@c.Id" data-search="@c.NameEn @c.NameAr @c.Email">@Html.LocalName(c.NameEn, c.NameAr) — @c.Email</option>
+                    }
+                </select>
+                <p class="ui-error" id="assignUser-error" hidden></p>
+                @if (Model.Coordinators.Count == 0)
+                {
+                    <p class="ui-hint">@Html.T("Create an account with the Program coordinator role first:", "أنشئ أولًا حسابًا بدور منسق برنامج:") <a asp-controller="UserManagement" asp-action="Index">@Html.T("Users & roles", "المستخدمون والأدوار")</a></p>
+                }
+            </div>
+            <div class="ui-alert ui-alert--warning">
+                @Html.Icon("triangle-alert", "md")
+                <div class="ui-alert__body">@Html.T("The assignment stays on record even after it is ended. From then on, neither the account nor the program can be deleted.", "يبقى التعيين في السجل حتى بعد إلغائه، ولا يمكن بعده حذف الحساب أو البرنامج.")</div>
+            </div>
+        </div>
+        <div class="ui-dialog__footer">
+            <button type="button" class="ui-btn ui-btn--secondary" data-ui-dialog-close>@Html.T("Cancel", "إلغاء")</button>
+            <button type="submit" class="ui-btn ui-btn--primary" id="assignBtn">@Html.T("Assign", "تعيين")</button>
+        </div>
+    </form>
+</dialog>
+
+@section Scripts {
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('assignForm').addEventListener('submit', (e) => { e.preventDefault(); assign(); });
+        document.querySelectorAll('[data-end]').forEach(button => button.addEventListener('click', () => endAssignment(button)));
+    });
+
+    function openAssign() {
+        const modal = document.getElementById('assignModal');
+        document.getElementById('assignForm').reset();
+        OBE.form.clear(modal);
+        OBE.ui.openDialog(modal);
+    }
+
+    // These checks are for convenience; the server validates everything again.
+    async function assign() {
+        const modal = document.getElementById('assignModal');
+        OBE.form.clear(modal);
+        const program = document.getElementById('assignProgram'), user = document.getElementById('assignUser');
+        let valid = true;
+        [program, user].forEach(f => { if (!f.value) { OBE.form.invalid(f, uiText('This field is required.', 'هذا الحقل مطلوب.')); valid = false; } });
+        if (!valid) { OBE.form.focusFirstInvalid(modal); return; }
+        const formData = new FormData();
+        formData.append('programId', program.value);
+        formData.append('userId', user.value);
+        await saveRecord({
+            url: '/CoordinatorAssignments/Assign', formData, dialog: modal,
+            button: document.getElementById('assignBtn'),
+            successTitle: uiText('Coordinator assigned', 'تم تعيين المنسق')
+        });
+    }
+
+    // Not deleteRecord: nothing is deleted, and a failure must not be titled as one when the outcome is unknown.
+    async function endAssignment(button) {
+        const { end: id, name, program } = button.dataset;
+        const title = uiText('End assignment', 'إلغاء التعيين');
+        const confirmed = await OBE.ui.confirm({
+            title: uiText('End this assignment?', 'إلغاء هذا التعيين؟'),
+            message: uiText(`${name} will lose access to program ${program} immediately. The assignment stays on record.`,
+                            `سيفقد ${name} الوصول إلى برنامج ${program} فورًا. يبقى التعيين في السجل.`),
+            confirmLabel: title,
+            cancelLabel: uiText('Keep it', 'إبقاء التعيين'),
+            danger: true
+        });
+        if (!confirmed) return;
+        const formData = new FormData();
+        formData.append('id', id);
+        try {
+            const response = await postForm('/CoordinatorAssignments/End', formData);
+            if (response.ok) {
+                OBE.ui.flash({ type: 'success', title: uiText('Assignment ended', 'تم إلغاء التعيين') });
+                window.location.reload();
+            } else {
+                await showRequestError(response, title);
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showConnectionFailed(null);
+        }
+    }
+</script>
+}

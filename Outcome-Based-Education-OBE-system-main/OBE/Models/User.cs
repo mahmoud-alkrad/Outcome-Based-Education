@@ -30,5 +30,8 @@ public partial class User
     /// <summary>The enrollments of a student account.</summary>
     public virtual ICollection<CourseEnrollment> CourseEnrollments { get; set; } = new List<CourseEnrollment>();
 
+    /// <summary>The program coordinator assignments of this account, ended ones included (A11).</summary>
+    public virtual ICollection<ProgramCoordinator> CoordinatorAssignments { get; set; } = new List<ProgramCoordinator>();
+
     public virtual Program? Program { get; set; }
 }

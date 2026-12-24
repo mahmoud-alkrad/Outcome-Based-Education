@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OBE.Models;
 using OBE.Security;
+using OBE.Services;
 using OBE.UI;
 using OBE.Validation;
 
@@ -96,7 +97,7 @@ namespace OBE.Controllers
                 return BadRequest("Enter a valid email address. / أدخل بريدًا إلكترونيًا صحيحًا.");
             }
             // users.program_id is an affiliation only. It is optional for a coordinator: it does not assign them to a
-            // program (that needs program_coordinators, a later phase). A value that is not a number is refused too.
+            // program (CoordinatorAssignmentsController does). A value that is not a number is refused too.
             var programUnreadable = ModelState.TryGetValue(nameof(programId), out var programEntry) && programEntry.Errors.Count > 0;
             var programMissing = !programId.HasValue && canonicalRole != AppRoles.ProgramCoordinator;
             if (programUnreadable || programMissing || (programId.HasValue && !_db.Programs.Any(p => p.Id == programId.Value)))
@@ -130,9 +131,10 @@ namespace OBE.Controllers
             return Ok();
         }
 
-        // Deletes an account that nothing refers to. An account with teaching or enrollment records, ended and withdrawn ones
-        // included, is refused: those records are academic history and are never deleted or changed here.
+        // Deletes an account that nothing refers to. An account with teaching, enrollment or program coordinator records, ended
+        // and withdrawn ones included, is refused: those records are academic history and are never deleted or changed here.
         [HttpPost]
+        [DeadlockConflict(InputValidation.DeadlockMessage)]
         public IActionResult DeleteUser(int id)
         {
             // A missing or non-numeric id binds to 0.
@@ -148,6 +150,7 @@ namespace OBE.Controllers
             // The checks and the delete run in one serializable transaction: no record can be linked to the account between
             // them, and two administrators cannot delete or demote (UserController.SetRole) each other at the same moment.
             using var transaction = _db.Database.BeginTransaction(IsolationLevel.Serializable);
+            AssignmentLocks.Users(_db, id, CourseAssignmentScope.UserId(User));
             var user = _db.Users.Find(id);
             if (user == null)
             {
@@ -172,9 +175,17 @@ namespace OBE.Controllers
             {
                 return Conflict(InputValidation.UserHasEnrollmentOverridesMessage);
             }
+            if (_db.ProgramCoordinators.Any(a => a.UserId == id))
+            {
+                return Conflict(InputValidation.UserHasCoordinatorRecordsMessage);
+            }
+            if (_db.ProgramCoordinators.Any(a => a.CreatedByUserId == id || a.EndedByUserId == id))
+            {
+                return Conflict(InputValidation.UserMadeCoordinatorRecordsMessage);
+            }
             _db.Users.Remove(user);
             // The foreign keys have no cascade, so the database also refuses the delete if anything still refers to the account.
-            if (!InputValidation.TrySaveChanges(_db, _logger, nameof(DeleteUser)))
+            if (!InputValidation.TrySaveChanges(_db, _logger, nameof(DeleteUser), rethrowDeadlock: true))
             {
                 return Conflict(InputValidation.DeleteFailedMessage);
             }

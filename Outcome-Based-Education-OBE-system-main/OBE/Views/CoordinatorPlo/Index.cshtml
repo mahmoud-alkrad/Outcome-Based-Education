@@ -1,0 +1,216 @@
+@model ProgramPlos
+@{
+    var program = Model.Program;
+    var canEdit = program.IsActive; // UI only: the server checks the assignment and the program again on every request.
+    var plosTitle = Html.T("Program outcomes (PLOs)", "مخرجات البرنامج (PLOs)");
+    ViewData["Title"] = plosTitle;
+    ViewData["Section"] = Html.T("My programs", "برامجي");
+    ViewData["Description"] = Html.T("The learning outcomes of one program you coordinate.", "مخرجات التعلم لبرنامج واحد تنسقه.");
+    ViewData["PageHeader"] = true;
+}
+
+@section PageActions {
+    <a class="ui-btn ui-btn--secondary" asp-controller="CoordinatorProgram" asp-action="Details" asp-route-id="@program.Id">@Html.T("Back to the program", "العودة إلى البرنامج")</a>
+    @if (canEdit)
+    {
+        <button type="button" class="ui-btn ui-btn--primary" id="addPloBtn">@Html.Icon("plus")<span>@Html.T("Add PLO", "إضافة مخرج")</span></button>
+    }
+}
+
+@if (Model.AssignedPrograms.Count > 1)
+{
+    <nav aria-label="@Html.T("Choose a program", "اختيار البرنامج")" style="display:flex;flex-wrap:wrap;gap:var(--space-2);margin-block-end:var(--space-4)">
+        @foreach (var p in Model.AssignedPrograms)
+        {
+            <a class="ui-btn ui-btn--sm @(p.Id == program.Id ? "ui-btn--primary" : "ui-btn--secondary")" asp-action="Index" asp-route-id="@p.Id"
+               aria-current="@(p.Id == program.Id ? "page" : null)" title="@Html.LocalName(p.NameEn, p.NameAr)"><bdi>@p.Code</bdi><span class="ui-visually-hidden"> (@Html.LocalName(p.NameEn, p.NameAr))</span></a>
+        }
+    </nav>
+}
+
+<section class="ui-card" aria-label="@Html.T("Program details", "بيانات البرنامج")" style="margin-block-end:var(--space-6)">
+    <div class="ui-card__body">
+        <dl class="ui-dl">
+            <dt>@Html.T("Program name", "اسم البرنامج")</dt>
+            <dd><bdi>@Html.LocalName(program.NameEn, program.NameAr)</bdi></dd>
+            <dt>@Html.T("Program code", "رمز البرنامج")</dt>
+            <dd><span class="ui-code">@program.Code</span></dd>
+            <dt>@Html.T("Status", "الحالة")</dt>
+            <dd><span class="ui-badge ui-badge--@(program.IsActive ? "success" : "neutral")">@(program.IsActive ? Html.T("Active", "نشط") : Html.T("Inactive", "غير نشط"))</span></dd>
+        </dl>
+    </div>
+</section>
+
+@if (!canEdit)
+{
+    <div class="ui-alert ui-alert--info" style="margin-block-end:var(--space-6)">
+        @Html.Icon("info", "md")
+        <div class="ui-alert__body">@Html.T("This program is inactive, so its PLOs can only be viewed.", "هذا البرنامج غير نشط، لذلك يمكن عرض مخرجاته فقط.")</div>
+    </div>
+}
+
+<section class="ui-card" aria-label="@plosTitle">
+    @if (Model.Plos.Count == 0)
+    {
+        <div class="ui-empty">
+            @Html.Icon("target", "xl")
+            <p class="ui-empty__title">@Html.T("No PLOs have been added to this program yet", "لم تُضَف مخرجات لهذا البرنامج بعد")</p>
+        </div>
+    }
+    else
+    {
+        <div class="ui-card__header">
+            <h2 class="ui-card__title">@plosTitle (@Model.Plos.Count)</h2>
+        </div>
+        <div class="ui-table-wrap">
+            <table class="ui-table ui-table--stack">
+                <caption class="ui-visually-hidden">@plosTitle</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">@Html.T("Code", "الرمز")</th>
+                        <th scope="col">@Html.T("Outcome", "المخرج")</th>
+                        @if (canEdit)
+                        {
+                            <th scope="col" class="ui-table__actions"><span class="ui-visually-hidden">@Html.T("Actions", "الإجراءات")</span></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var plo in Model.Plos)
+                    {
+                        <tr>
+                            <td data-label="@Html.T("Code", "الرمز")"><span class="ui-code">@plo.Code</span></td>
+                            <td data-label="@Html.T("Outcome", "المخرج")">
+                                <span class="ui-cell-primary" dir="auto">@Html.LocalName(plo.TitleEn, plo.TitleAr)</span>
+                                <span class="ui-cell-secondary" dir="auto">@Html.LocalName(plo.DescriptionEn, plo.DescriptionAr)</span>
+                            </td>
+                            @if (canEdit)
+                            {
+                                <td class="ui-table__actions">
+                                    <div class="ui-table__actions-inner">
+                                        <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-edit-plo="@plo.Id" data-tooltip="@Html.T("Edit", "تعديل")"
+                                                aria-label="@Html.T("Edit PLO", "تعديل المخرج") @plo.Code">@Html.Icon("pencil")</button>
+                                        <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost ui-btn--danger-ghost ui-table__action--separated" data-delete-plo="@plo.Id" data-tooltip="@Html.T("Delete", "حذف")"
+                                                aria-label="@Html.T("Delete PLO", "حذف المخرج") @plo.Code">@Html.Icon("trash-2")</button>
+                                    </div>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@if (canEdit)
+{
+    <dialog class="ui-dialog ui-dialog--lg" id="ploModal" aria-labelledby="modalTitle" data-ui-dirty-guard>
+        <form id="ploForm" novalidate>
+            <div class="ui-dialog__header">
+                <h2 class="ui-dialog__title" id="modalTitle">@Html.T("Add PLO", "إضافة مخرج")</h2>
+                <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-ui-dialog-close aria-label="@Html.T("Close", "إغلاق")">@Html.Icon("x")</button>
+            </div>
+            <div class="ui-dialog__body">
+                <div class="ui-alert ui-alert--danger" data-form-alert role="alert" hidden>
+                    @Html.Icon("circle-x", "md")
+                    <div class="ui-alert__body"></div>
+                </div>
+                <p class="ui-hint">@Html.T("Program", "البرنامج"): <bdi>@program.Code</bdi> — <bdi>@Html.LocalName(program.NameEn, program.NameAr)</bdi></p>
+                <div class="ui-form-grid">
+                    <div class="ui-field">
+                        <label class="ui-label" for="code">@Html.T("Code", "الرمز")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                        <input class="ui-input" type="text" id="code" dir="ltr" required maxlength="50" aria-describedby="code-hint code-error">
+                        <p class="ui-hint" id="code-hint">@Html.T("For example PLO1. Up to 50 characters, and not used by another PLO of this program.", "مثل PLO1. حتى 50 حرفًا، وغير مستخدم لمخرج آخر في هذا البرنامج.")</p>
+                        <p class="ui-error" id="code-error" hidden></p>
+                    </div>
+                    <div class="ui-field">
+                        <label class="ui-label" for="titleEn">@Html.T("Title (English)", "العنوان (بالإنجليزية)")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                        <input class="ui-input" type="text" id="titleEn" lang="en" dir="ltr" required maxlength="255" aria-describedby="titleEn-error">
+                        <p class="ui-error" id="titleEn-error" hidden></p>
+                    </div>
+                    <div class="ui-field">
+                        <label class="ui-label" for="titleAr">@Html.T("Title (Arabic)", "العنوان (بالعربية)")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                        <input class="ui-input" type="text" id="titleAr" lang="ar" dir="rtl" required maxlength="255" aria-describedby="titleAr-error">
+                        <p class="ui-error" id="titleAr-error" hidden></p>
+                    </div>
+                    <div class="ui-field">
+                        <label class="ui-label" for="descriptionEn">@Html.T("Description (English)", "الوصف (بالإنجليزية)")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                        <textarea class="ui-textarea" id="descriptionEn" lang="en" dir="ltr" rows="4" required aria-describedby="descriptionEn-error"></textarea>
+                        <p class="ui-error" id="descriptionEn-error" hidden></p>
+                    </div>
+                    <div class="ui-field">
+                        <label class="ui-label" for="descriptionAr">@Html.T("Description (Arabic)", "الوصف (بالعربية)")<span class="ui-label__required" aria-hidden="true">*</span></label>
+                        <textarea class="ui-textarea" id="descriptionAr" lang="ar" dir="rtl" rows="4" required aria-describedby="descriptionAr-error"></textarea>
+                        <p class="ui-error" id="descriptionAr-error" hidden></p>
+                    </div>
+                </div>
+            </div>
+            <div class="ui-dialog__footer">
+                <button type="button" class="ui-btn ui-btn--secondary" data-ui-dialog-close>@Html.T("Cancel", "إلغاء")</button>
+                <button type="submit" class="ui-btn ui-btn--primary" id="savePloBtn">@Html.T("Save PLO", "حفظ المخرج")</button>
+            </div>
+        </form>
+    </dialog>
+}
+
+@if (canEdit)
+{
+    @section Scripts {
+    <script>
+        const programId = @program.Id;
+        const plos = @Html.Raw(Json.Serialize(Model.Plos.Select(p => new {
+            id = p.Id, code = p.Code, titleEn = p.TitleEn, titleAr = p.TitleAr, descriptionEn = p.DescriptionEn, descriptionAr = p.DescriptionAr
+        })));
+        const fieldNames = ['code', 'titleEn', 'titleAr', 'descriptionEn', 'descriptionAr'];
+        const ploById = id => plos.find(p => p.id === Number(id));
+        let editing = null; // the PLO being edited, or null when adding
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('addPloBtn').addEventListener('click', () => openPlo(null));
+            document.querySelectorAll('[data-edit-plo]').forEach(b => b.addEventListener('click', () => openPlo(ploById(b.dataset.editPlo))));
+            document.querySelectorAll('[data-delete-plo]').forEach(b => b.addEventListener('click', () => deletePlo(ploById(b.dataset.deletePlo))));
+            document.getElementById('ploForm').addEventListener('submit', (e) => { e.preventDefault(); savePlo(); });
+        });
+
+        function openPlo(plo) {
+            editing = plo;
+            const modal = document.getElementById('ploModal');
+            document.getElementById('ploForm').reset();
+            OBE.form.clear(modal);
+            document.getElementById('modalTitle').textContent = plo ? uiText('Edit PLO', 'تعديل المخرج') : uiText('Add PLO', 'إضافة مخرج');
+            if (plo) fieldNames.forEach(name => { document.getElementById(name).value = plo[name] ?? ''; });
+            OBE.ui.openDialog(modal);
+        }
+
+        // These checks are for convenience; the server validates everything again.
+        async function savePlo() {
+            const modal = document.getElementById('ploModal');
+            OBE.form.clear(modal);
+            const formData = new FormData();
+            let valid = true;
+            fieldNames.forEach(name => {
+                const field = document.getElementById(name);
+                if (!field.value.trim()) { OBE.form.invalid(field, uiText('This field is required.', 'هذا الحقل مطلوب.')); valid = false; }
+                formData.append(name, field.value);
+            });
+            if (!valid) { OBE.form.focusFirstInvalid(modal); return; }
+            if (editing) formData.append('id', editing.id);
+            await saveRecord({
+                url: editing ? '/CoordinatorPlo/Edit' : `/CoordinatorPlo/Create/${programId}`,
+                formData, dialog: modal, button: document.getElementById('savePloBtn'),
+                successTitle: editing ? uiText('PLO updated', 'تم تحديث المخرج') : uiText('PLO added', 'تمت إضافة المخرج')
+            });
+        }
+
+        async function deletePlo(plo) {
+            await deleteRecord({
+                url: '/CoordinatorPlo/Delete', id: plo.id,
+                title: uiText('Delete PLO?', 'حذف المخرج؟'),
+                message: uiText(`${plo.code ?? ''} will be permanently deleted.`, `سيُحذف ${plo.code ?? ''} نهائيًا.`),
+                successTitle: uiText('PLO deleted', 'تم حذف المخرج')
+            });
+        }
+    </script>
+    }
+}

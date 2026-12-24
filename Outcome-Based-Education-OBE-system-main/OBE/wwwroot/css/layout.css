@@ -105,6 +105,36 @@
 }
 .app-nav__item[aria-current="page"] .ui-icon { color: #FFFFFF; }
 
+/* A program group of the coordinator: its name, then its code and status, above its links. Long text wraps and is never cut. */
+.app-nav__program { margin-block-start: var(--space-3); }
+.app-nav__program-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px var(--space-2);
+    padding: var(--space-1) 0.625rem 0.375rem;
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+    color: var(--color-sidebar-muted);
+}
+.app-nav__program-name {
+    flex: 0 0 100%;
+    overflow-wrap: anywhere;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    font-weight: var(--weight-semibold);
+    color: var(--color-sidebar-text);
+}
+.app-nav__program-code {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: var(--weight-semibold);
+    color: var(--color-sidebar-text);
+}
+.app-nav__program-status { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; }
+.app-nav__program-status .ui-icon { width: 12px; height: 12px; }
+
 .app-sidebar__footer {
     flex: none;
     padding: var(--space-3);
@@ -476,6 +506,22 @@
         color: transparent;
     }
     .app-collapsed .app-nav__group:first-child { margin-block-start: var(--space-1); }
+    /* A program group keeps its whole code (the name is in its tooltip), so two programs with the same icons can be told apart. */
+    .app-collapsed .app-nav__program {
+        padding-block-start: var(--space-2);
+        border-block-start: var(--border-width) solid var(--color-sidebar-divider);
+    }
+    .app-collapsed .app-nav__program-title { flex-flow: column nowrap; justify-content: center; gap: 2px; padding-inline: 0; }
+    .app-collapsed .app-nav__program-code { max-width: 100%; text-align: center; }
+    .app-collapsed .app-nav__program-name,
+    .app-collapsed .app-nav__program-status > span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
     .app-collapsed .app-sidebar__footer { padding-inline: 0.625rem; }
     .app-collapsed .app-lang { justify-content: center; padding-inline: 0; }
     .app-collapsed .app-lang > .ui-icon,

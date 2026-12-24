@@ -27,4 +27,7 @@ public partial class Program
 
     // Phase 13.2: courses explicitly linked to this program (program_courses).
     public virtual ICollection<ProgramCourse> ProgramCourses { get; set; } = new List<ProgramCourse>();
+
+    /// <summary>Coordinator assignments, ended ones included (A11).</summary>
+    public virtual ICollection<ProgramCoordinator> ProgramCoordinators { get; set; } = new List<ProgramCoordinator>();
 }

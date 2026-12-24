@@ -128,7 +128,7 @@
         <nav class="app-nav" aria-label="@Html.T("Main", "الرئيسية")">
             <a class="app-nav__item" data-rail-tip aria-current="@DashboardCurrent()" asp-action="@homeAction" asp-controller="Home">
                 @Html.Icon("layout-dashboard", "md")
-                <span>@(isStaff ? Html.T("Dashboard", "لوحة المعلومات") : Html.T("Home", "الرئيسية"))</span>
+                <span>@(isStaff || RoleUser == AppRoles.ProgramCoordinator ? Html.T("Dashboard", "لوحة المعلومات") : Html.T("Home", "الرئيسية"))</span>
             </a>
 
             @if (isStaff)
@@ -171,6 +171,17 @@
                 </a>
             }
 
+            @if (RoleUser == AppRoles.ProgramCoordinator)
+            {
+                @* One group for each assigned program (ViewComponents/CoordinatorNavViewComponent.cs). *@
+                @await Component.InvokeAsync("CoordinatorNav")
+                <div class="app-nav__group" aria-hidden="true">@Html.T("Account", "الحساب")</div>
+                <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("CoordinatorAccount")" asp-action="Index" asp-controller="CoordinatorAccount">
+                    @Html.Icon("circle-user", "md")
+                    <span>@Html.T("My account", "حسابي")</span>
+                </a>
+            }
+
             @if (RoleUser == AppRoles.Student)
             {
                 <a class="app-nav__item" data-rail-tip aria-current="@MyCoursesCurrent("Index", "Details")" asp-action="Index" asp-controller="MyCourses">
@@ -197,6 +208,10 @@
                 <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("CourseSection")" asp-action="Index" asp-controller="CourseSection">
                     @Html.Icon("clipboard-list", "md")
                     <span>@Html.T("Sections & enrollment", "الشعب والتسجيل")</span>
+                </a>
+                <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("CoordinatorAssignments")" asp-action="Index" asp-controller="CoordinatorAssignments">
+                    @Html.Icon("circle-user", "md")
+                    <span>@Html.T("Program coordinators", "منسقو البرامج")</span>
                 </a>
                 <a class="app-nav__item" data-rail-tip aria-current="@NavCurrent("UserManagement")" asp-action="Index" asp-controller="UserManagement">
                     @Html.Icon("users", "md")

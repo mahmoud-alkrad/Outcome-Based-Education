@@ -15,6 +15,13 @@ public partial class AppDbContext : DbContext
     {
     }
 
+    /// <summary>
+    /// Runs in addition to the options given by the caller, so it applies wherever a context is created. The in-memory
+    /// database of the tests opens no connection and ignores it.
+    /// </summary>
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+        optionsBuilder.AddInterceptors(OBE.Services.ReadCommittedOnOpen.Instance);
+
     public virtual DbSet<CollegeGoal> CollegeGoals { get; set; }
 
     public virtual DbSet<CollegeGoalProgramGoal> CollegeGoalProgramGoals { get; set; }
@@ -37,6 +44,8 @@ public partial class AppDbContext : DbContext
 
     // Phase 13.2: program_courses (PC-R1 to PC-R13).
     public virtual DbSet<ProgramCourse> ProgramCourses { get; set; }
+
+    public virtual DbSet<ProgramCoordinator> ProgramCoordinators { get; set; }
 
     public virtual DbSet<User> Users { get; set; }
 
@@ -315,6 +324,15 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("program_goals");
 
+            // D-2: a PLO code is used once in a program; another program may use the same code. Both columns are nullable, and
+            // SQL Server treats equal NULLs as duplicates, so rows without a program or a code are left out.
+            entity.HasIndex(e => new { e.ProgramId, e.Code }, "UX_program_goals_program_id_code")
+                .IsUnique()
+                .HasFilter("[program_id] IS NOT NULL AND [code] IS NOT NULL");
+            // Already in the database. Declared because EF Core would otherwise drop it as covered by the index above, which
+            // is filtered.
+            entity.HasIndex(e => e.ProgramId, "IX_program_goals_program_id");
+
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.Code)
                 .HasMaxLength(50)
@@ -366,6 +384,51 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.CourseId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("FK_program_courses_courses_course_id");
+        });
+
+        // A11, D2, D16. No cascade: an account or program with any assignment on record cannot be deleted (D10, D15).
+        modelBuilder.Entity<ProgramCoordinator>(entity =>
+        {
+            entity.ToTable("program_coordinators", t => t.HasCheckConstraint("CK_program_coordinators_end",
+                "([ended_at] IS NULL AND [ended_by_user_id] IS NULL) OR ([ended_at] IS NOT NULL AND [ended_by_user_id] IS NOT NULL)"));
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.ProgramId).HasColumnName("program_id");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id");
+            entity.Property(e => e.EndedAt).HasColumnName("ended_at");
+            entity.Property(e => e.EndedByUserId).HasColumnName("ended_by_user_id");
+
+            // At most one assignment in force per coordinator and program. Ended ones are unlimited.
+            entity.HasIndex(e => new { e.UserId, e.ProgramId }, "UX_program_coordinators_open")
+                .IsUnique()
+                .HasFilter("[ended_at] IS NULL");
+            // The filtered index does not cover ended rows, which the delete checks and the foreign keys look for.
+            entity.HasIndex(e => e.UserId, "IX_program_coordinators_user_id");
+            entity.HasIndex(e => e.ProgramId, "IX_program_coordinators_program_id");
+            entity.HasIndex(e => e.CreatedByUserId, "IX_program_coordinators_created_by_user_id");
+            entity.HasIndex(e => e.EndedByUserId, "IX_program_coordinators_ended_by_user_id");
+
+            entity.HasOne(d => d.User).WithMany(p => p.CoordinatorAssignments)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_program_coordinators_users");
+
+            entity.HasOne(d => d.Program).WithMany(p => p.ProgramCoordinators)
+                .HasForeignKey(d => d.ProgramId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_program_coordinators_programs");
+
+            entity.HasOne(d => d.CreatedByUser).WithMany()
+                .HasForeignKey(d => d.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_program_coordinators_created_by_users");
+
+            entity.HasOne(d => d.EndedByUser).WithMany()
+                .HasForeignKey(d => d.EndedByUserId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_program_coordinators_ended_by_users");
         });
 
         modelBuilder.Entity<ProgramGoalCourseGoal>(entity =>
